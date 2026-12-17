@@ -40,7 +40,7 @@ def enqueue_generation(
     seed: int | None = None,
     kind: str = "single",
     project_id: str | None = None,
-    line_id: str | None = None,
+    line: dict | None = None,
 ) -> dict:
     text = validate_text(text)
     language = canonical_language(language)
@@ -52,7 +52,7 @@ def enqueue_generation(
     data: dict = {
         "kind": kind,
         "project_id": project_id,
-        "line_id": line_id,
+        "line_id": line["id"] if line else None,
         "text": text,
         "language": language,
         "emotion": emotion,
@@ -98,17 +98,7 @@ def enqueue_generation(
     else:
         raise ValidationError("Choose a cloned voice profile or a preset speaker")
 
-    gen = db.create_generation(data)
-    if line_id:
-        db.update_line(
-            line_id,
-            {
-                "current_generation_id": gen["id"],
-                "status": "queued",
-                "progress": 0.0,
-                "stage": "queued",
-            },
-        )
+    gen = db.create_generation(data, line)
     if runtime.scheduler is not None:
         runtime.scheduler.notify()
     return gen
@@ -138,7 +128,7 @@ def enqueue_line(project: dict, line: dict, kind: str = "line") -> dict:
             seed=seed,
             kind=kind,
             project_id=project["id"],
-            line_id=line["id"],
+            line=line,
         )
     if char.get("preset_speaker"):
         return enqueue_generation(
@@ -152,6 +142,6 @@ def enqueue_line(project: dict, line: dict, kind: str = "line") -> dict:
             seed=seed,
             kind=kind,
             project_id=project["id"],
-            line_id=line["id"],
+            line=line,
         )
     raise ValidationError("Character has neither a voice profile nor a preset speaker")

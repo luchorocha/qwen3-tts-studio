@@ -145,9 +145,9 @@ short audio. Try `max_new_tokens` at the default 1024 (or higher for long lines;
 lines. If a take is bad, press Regenerate — sampling is stochastic unless you set a seed.
 
 ### Regenerate from History
-For single generations, a new generation row is queued with the same text/voice/params. For dialogue-line
-generations, the line is pointed at the new take (the previous take remains in History). Deleting an active
-(queued/generating) generation is refused (HTTP 409).
+Regenerating a saved take creates a separate recording using its original settings. It leaves the
+dialogue unchanged. To replace a line's current take, regenerate it in the dialogue editor.
+Deleting an active generation is refused (HTTP 409).
 
 ## Frontend & persistence
 

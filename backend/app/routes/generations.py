@@ -95,33 +95,6 @@ def regenerate(gen_id: str) -> dict:
     old = db.get_generation(gen_id)
     if not old:
         raise HTTPException(404, "Generation not found")
-    if old.get("line_id"):
-        line = db.get_line(old["line_id"])
-        project = db.get_project(old["project_id"]) if old.get("project_id") else None
-        if not line or not project:
-            raise HTTPException(409, "The dialogue line or project for this generation no longer exists")
-        if line.get("status") in ("queued", "generating"):
-            raise HTTPException(409, "This line is already being generated")
-        params = json.loads(old.get("params_json") or "{}")
-        try:
-            new_gen = enqueue_generation(
-                voice_id=old.get("voice_id"),
-                reference_id=old.get("reference_id"),
-                preset_speaker=old.get("preset_speaker") or None,
-                model_id=old.get("model_id"),
-                text=old["text"],
-                language=old.get("language") or "Spanish",
-                emotion=old.get("emotion") or "",
-                delivery=old.get("delivery") or "",
-                params=params,
-                seed=old.get("seed"),
-                kind="line",
-                project_id=old.get("project_id"),
-                line_id=old["line_id"],
-            )
-        except ValidationError as exc:
-            raise HTTPException(400, str(exc))
-        return serialize_generation(new_gen)
     try:
         new_gen = enqueue_generation(
             voice_id=old.get("voice_id"),

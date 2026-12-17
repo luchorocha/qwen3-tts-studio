@@ -74,8 +74,8 @@ export default function History() {
         <div>
           <h1>History</h1>
           <p className="sub">
-            Every generation is saved on disk with its parameters, timings and metrics. Regenerate any take with one
-            click — old takes remain until you delete them.
+            Regenerating a take creates a separate recording with the saved settings.
+            To replace a dialogue line’s audio, regenerate it in the dialogue editor.
           </p>
         </div>
         <div className="filter-row">

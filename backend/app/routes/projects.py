@@ -324,6 +324,8 @@ def generate_line(line_id: str) -> dict:
     _prevalidate_line(project, line)
     try:
         gen = enqueue_line(project, line)
+    except db.LineConflict as exc:
+        raise HTTPException(409, str(exc))
     except ValidationError as exc:
         raise HTTPException(400, str(exc))
     return serialize_generation(gen)
@@ -359,6 +361,8 @@ def generate_project(project_id: str, body: ProjectGenerateBody) -> dict:
         try:
             gen = enqueue_line(project, line)
             created.append(serialize_generation(gen))
+        except db.LineConflict:
+            skipped.append(line)
         except ValidationError as exc:
             raise HTTPException(400, f"Line {line['position'] + 1}: {exc}")
     return {"generations": created, "skipped": [l["id"] for l in skipped]}

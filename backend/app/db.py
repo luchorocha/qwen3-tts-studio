@@ -376,7 +376,11 @@ def select_reference(voice_id: str, emotion: str = "", delivery: str = "") -> tu
 # Generations / job queue
 # --------------------------------------------------------------------------
 
-def create_generation(data: dict) -> dict:
+class LineConflict(Exception):
+    """The line changed or another request claimed it before enqueue."""
+
+
+def create_generation(data: dict, line: dict | None = None) -> dict:
     gid = new_id()
     ts = now_iso()
     with connect() as conn:
@@ -408,6 +412,24 @@ def create_generation(data: dict) -> dict:
                 ts,
             ),
         )
+        if line is not None:
+            # The insert holds SQLite's writer lock. Roll it back if the snapshot
+            # used to prepare this job is stale, even if the other job finished.
+            claim = conn.execute(
+                """UPDATE lines SET current_generation_id=?, status='queued',
+                          progress=0, stage='queued', updated_at=?
+                   WHERE id=? AND project_id=? AND status NOT IN ('queued','generating')
+                     AND current_generation_id IS ? AND character_id=?
+                     AND text=? AND language=? AND emotion=? AND delivery=? AND params_json=?
+                     AND EXISTS (SELECT 1 FROM characters c
+                                 WHERE c.id=lines.character_id AND c.project_id=lines.project_id
+                                   AND c.voice_id IS ? AND c.preset_speaker=?)""",
+                (gid, ts, line["id"], data["project_id"], line["current_generation_id"],
+                 line["character_id"], line["text"], line["language"], line["emotion"],
+                 line["delivery"], line["params_json"], data.get("voice_id"), data["preset_speaker"]),
+            )
+            if not claim.rowcount:
+                raise LineConflict("Line changed or is already being generated")
     return get_generation(gid)  # type: ignore[return-value]
 
 
@@ -506,6 +528,20 @@ def recover_interrupted() -> list[str]:
                WHERE status IN ('queued','generating')
                  AND (current_generation_id IS NULL OR current_generation_id NOT IN
                       (SELECT id FROM generations WHERE status='queued'))"""
+        )
+        # Older releases could attach a historical take to an edited line.
+        conn.execute(
+            """UPDATE lines SET current_generation_id=NULL, status='pending',
+                      stage='idle', progress=0, updated_at=?
+               WHERE EXISTS (
+                   SELECT 1 FROM generations g LEFT JOIN characters c ON c.id=lines.character_id
+                   WHERE g.id=lines.current_generation_id AND (
+                       g.text<>lines.text OR g.language<>lines.language OR
+                       g.emotion<>lines.emotion OR g.delivery<>lines.delivery OR
+                       g.voice_id IS NOT c.voice_id OR g.preset_speaker IS NOT c.preset_speaker
+                   )
+               )""",
+            (ts,),
         )
     return interrupted
 
@@ -625,6 +661,10 @@ def update_character(char_id: str, fields: dict) -> dict | None:
         fields["preset_speaker"] = ""
     elif fields.get("preset_speaker"):
         fields["voice_id"] = None
+    if "preset_speaker" in fields:
+        fields["preset_speaker"] = fields["preset_speaker"] or ""
+    if "voice_id" in fields:
+        fields["voice_id"] = fields["voice_id"] or None
     allowed = {"name", "voice_id", "preset_speaker", "color"}
     sets, vals = [], []
     for key in allowed:
@@ -634,7 +674,19 @@ def update_character(char_id: str, fields: dict) -> dict | None:
     if sets:
         vals.append(char_id)
         with connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            old = conn.execute(
+                "SELECT voice_id, preset_speaker FROM characters WHERE id=?", (char_id,)
+            ).fetchone()
+            if old is None:
+                return None
             conn.execute(f"UPDATE characters SET {', '.join(sets)} WHERE id=?", vals)
+            if any(key in fields and fields[key] != old[key] for key in old.keys()):
+                conn.execute(
+                    """UPDATE lines SET current_generation_id=NULL, status='pending',
+                              progress=0, stage='idle', updated_at=? WHERE character_id=?""",
+                    (now_iso(), char_id),
+                )
     return get_character(char_id)
 
 

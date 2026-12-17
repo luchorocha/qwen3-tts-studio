@@ -266,3 +266,136 @@ def test_system_status_and_model_controls(client):
 
     log = client.get("/api/system/worker-log?lines=10").json()
     assert "lines" in log
+
+
+def wait_line_status(lid, status):
+    from app import db
+
+    # The scheduler commits the generation before updating the line.
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline:
+        if db.get_line(lid)["status"] == status:
+            return
+        time.sleep(0.01)
+    raise AssertionError(db.get_line(lid))
+
+
+@pytest.fixture
+def dialogue(client):
+    from app import db
+
+    project = db.create_project("Regression")
+    char = db.create_character(project["id"], "A", preset_speaker="Ryan")
+    line = db.create_line(project["id"], char["id"], "Original", "Spanish", "", "")
+    return project["id"], char["id"], line["id"]
+
+
+def test_history_replay_and_voice_change(client, dialogue):
+    from app import db
+
+    pid, cid, lid = dialogue
+    generate = f"/api/lines/{lid}/generate"
+    combine = f"/api/projects/{pid}/combine"
+    original = wait_generation(client, client.post(generate).json()["id"])
+    wait_line_status(lid, "done")
+    assert client.patch(f"/api/lines/{lid}", json={"text": "Edited"}).status_code == 200
+    current = wait_generation(client, client.post(generate).json()["id"])
+    replay = client.post(f"/api/generations/{original['id']}/regenerate").json()
+    assert replay["line_id"] is None and replay["project_id"] is None
+    assert replay["text"] == "Original"
+    assert wait_generation(client, replay["id"])["status"] == "done"
+    assert db.get_line(lid)["current_generation_id"] == current["id"]
+    assert client.post(combine, json={}).json()["manifest"]["lines"][0]["text"] == "Edited"
+
+    patch = f"/api/characters/{cid}"
+    client.patch(patch, json={"name": "B", "color": "#000000", "preset_speaker": "Ryan"})
+    assert db.get_line(lid)["current_generation_id"] == current["id"]
+    client.patch(patch, json={"preset_speaker": "Vivian"})
+    line = db.get_line(lid)
+    assert (line["status"], line["stage"], line["progress"], line["current_generation_id"]) == (
+        "pending", "idle", 0, None
+    )
+    assert client.get(current["audio_url"]).status_code == 200
+    assert client.post(combine, json={}).status_code == 400
+    jobs = client.post(f"/api/projects/{pid}/generate", json={"only_missing": True}).json()["generations"]
+    assert [job["line_id"] for job in jobs] == [lid]
+    assert wait_generation(client, jobs[0]["id"])["status"] == "done"
+    assert client.post(combine, json={}).json()["manifest"]["lines"][0]["preset_speaker"] == "Vivian"
+
+    # Simulate a legacy database where the old take is still attached.
+    db.update_line(lid, {"current_generation_id": current["id"]})
+    db.recover_interrupted()
+    assert db.get_line(lid)["current_generation_id"] is None
+    assert db.get_generation(current["id"])["status"] == "done"
+
+
+def test_concurrent_line_claim(client, dialogue, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+    from app import db
+
+    pid, _, lid = dialogue
+    barrier = Barrier(2)
+    create = db.create_generation
+
+    def simultaneous_create(data, line):
+        barrier.wait(timeout=5)
+        return create(data, line)
+
+    monkeypatch.setattr(db, "create_generation", simultaneous_create)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        responses = list(pool.map(client.post, [f"/api/lines/{lid}/generate"] * 2))
+    assert sorted(r.status_code for r in responses) == [201, 409]
+    jobs, total = db.list_generations(project_id=pid)
+    assert total == 1
+    assert db.get_line(lid)["current_generation_id"] == jobs[0]["id"]
+    assert wait_generation(client, jobs[0]["id"])["status"] == "done"
+
+
+def test_missing_reference_and_voice_reassignment(client, dialogue, monkeypatch, tmp_path):
+    from app import db
+    from app.queue import Scheduler
+
+    _, cid, lid = dialogue
+    voice = db.create_voice("Missing")
+    db.create_reference(voice["id"], {"wav_path": str(tmp_path / "missing.wav")})
+    db.update_character(cid, {"voice_id": voice["id"]})
+    generate = f"/api/lines/{lid}/generate"
+    process = Scheduler._process
+
+    async def check_claim(self, gen):
+        assert db.get_line(lid)["current_generation_id"] == gen["id"]
+        await process(self, gen)
+
+    monkeypatch.setattr(Scheduler, "_process", check_claim)
+    job = client.post(generate).json()
+    assert wait_generation(client, job["id"])["status"] == "error"
+    wait_line_status(lid, "error")
+
+    async def change_before_processing(self, gen):
+        db.update_character(cid, {"voice_id": db.create_voice("Replacement")["id"]})
+        await process(self, gen)
+
+    monkeypatch.setattr(Scheduler, "_process", change_before_processing)
+    retry = client.post(generate)
+    assert retry.status_code == 201
+    assert wait_generation(client, retry.json()["id"])["status"] == "error"
+    assert db.get_line(lid)["status"] == "pending"
+    assert db.get_line(lid)["current_generation_id"] is None
+
+
+def test_batch_skips_stale_voice_claim(client, dialogue, monkeypatch):
+    from app import db
+
+    pid, cid, lid = dialogue
+    create = db.create_generation
+
+    def change_voice_before_claim(data, line):
+        db.update_character(cid, {"preset_speaker": "Vivian"})
+        return create(data, line)
+
+    monkeypatch.setattr(db, "create_generation", change_voice_before_claim)
+    response = client.post(f"/api/projects/{pid}/generate", json={})
+    assert response.json() == {"generations": [], "skipped": [lid]}
+    assert db.list_generations(project_id=pid)[1] == 0
+    assert db.get_line(lid)["status"] == "pending"
