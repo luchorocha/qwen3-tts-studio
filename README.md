@@ -71,7 +71,16 @@ QWEN_TTS_THREADS=8 ./start.sh
 
 The System page shows the configured thread count; the validation run used 8 threads for speed.
 
+## Public API
+
+Read the [API guide with curl examples](docs/API.md) or download [openapi.json](openapi.json).
+With the studio running, open [Swagger UI](http://localhost:8000/docs),
+[ReDoc](http://localhost:8000/redoc) or the [live schema](http://localhost:8000/openapi.json).
+The API has no authentication. Keep it on localhost unless you provide access controls.
+
 ## Features
+
+The interface follows your system light or dark theme and updates when the preference changes.
 
 ### Studio (single line)
 - Choose **Cloned voice (Base)** or **Preset speaker + instructions (CustomVoice 1.7B)**.
@@ -87,6 +96,7 @@ The System page shows the configured thread count; the validation run used 8 thr
 - Recent single lines list; one-click regenerate.
 
 ### Voices
+- Record a reference from your microphone on localhost or HTTPS. Stop and preview it before saving, or remove it to try again. Recording stops automatically at 60 seconds.
 - Voice profiles with name, speaker name, description, primary language, transcript and multiple reference
   recordings.
 - Upload formats: WAV, MP3, M4A, FLAC, OGG, WebM, AAC, OPUS (max 100 MB; normalized with FFmpeg to mono
@@ -197,3 +207,21 @@ findings) and [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) for common issu
 
 Uses the official `qwen-tts` Python package and Qwen3-TTS model weights (Apache-2.0). Qwen3-TTS is developed
 by the Qwen team at Alibaba. This app is an independent local front-end/backend around those models.
+
+## GitHub Pages site
+
+The static site in `site/` presents the studio, plays pre-generated samples and offers
+the OpenAPI download. It does not run the Python backend. Preview with Python 3:
+
+```sh
+./scripts/build-site.sh
+python3 -m http.server 8080 --bind 127.0.0.1 --directory _site
+```
+
+Open [the preview](http://127.0.0.1:8080). The build copies the schema and selected
+validation clips into `_site/` and derives waveform peaks from the WAV data.
+
+To publish later, include the site, build script, workflow, `docs/API.md` and
+`openapi.json` on the default branch. Choose **GitHub Actions** under **Settings → Pages**
+and run **Actions → Publish studio site → Run workflow**. Deployment is manual.
+The default project URL is `https://luuchorocha.github.io/qwen3-tts-studio/`.

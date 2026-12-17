@@ -60,6 +60,9 @@ export default function Layout() {
           <NavLink to="/system" className={({ isActive }) => (isActive ? "active" : "")}>
             <span className="nav-ico">⚙</span> System
           </NavLink>
+          <a href="/docs" target="_blank" rel="noopener noreferrer">
+            <span className="nav-ico">↗</span> API docs
+          </a>
         </nav>
         <div className="sidebar-foot">
           <div className="foot-line">100% local inference</div>

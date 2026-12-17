@@ -19,3 +19,6 @@ data/
 .env
 *.log
 .DS_Store
+
+# GitHub Pages build
+/_site/

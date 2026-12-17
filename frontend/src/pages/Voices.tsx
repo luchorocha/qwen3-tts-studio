@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import ReferenceAudio from "../components/ReferenceAudio";
 import { apiDelete, apiGet, apiPatch, apiPostForm, errorMessage } from "../api";
 import { AudioPlayer, EmptyState, Notice, Spinner } from "../components/Common";
 import type { Options, Voice, VoiceReference } from "../types";
@@ -22,12 +23,13 @@ export default function Voices() {
   const [error, setError] = useState("");
   const [showCreate, setShowCreate] = useState(false);
   const [form, setForm] = useState({ ...EMPTY_FORM });
+  const [recording, setRecording] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [creating, setCreating] = useState(false);
   const [expandedAdd, setExpandedAdd] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<any>({});
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
 
   const refresh = async () => {
     try {
@@ -46,6 +48,7 @@ export default function Voices() {
 
   const createVoice = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (recording) return;
     setError("");
     if (!form.name.trim()) {
       setError("Voice name is required.");
@@ -67,7 +70,6 @@ export default function Voices() {
       await apiPostForm<Voice>("/api/voices", fd);
       setForm({ ...EMPTY_FORM });
       setFile(null);
-      if (fileInputRef.current) fileInputRef.current.value = "";
       setShowCreate(false);
       await refresh();
     } catch (err) {
@@ -166,15 +168,7 @@ export default function Voices() {
                 ))}
               </select>
             </label>
-            <label className="field">
-              <span>Reference audio file</span>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="audio/*,.wav,.mp3,.m4a,.flac,.ogg,.webm,.aac,.opus"
-                onChange={(e) => setFile(e.target.files?.[0] || null)}
-              />
-            </label>
+            <ReferenceAudio file={file} onChange={setFile} onActive={setRecording} disabled={creating} />
             <label className="field span-2">
               <span>Transcript of the reference (exact words spoken — strongly improves cloning quality)</span>
               <textarea
@@ -212,7 +206,7 @@ export default function Voices() {
             </label>
           </div>
           <div className="actions-row">
-            <button className="btn btn-primary" type="submit" disabled={creating}>
+            <button className="btn btn-primary" type="submit" disabled={creating || recording}>
               {creating ? "Uploading & normalizing…" : "Create voice"}
             </button>
             <span className="dim small">Audio is converted locally with FFmpeg to mono 24 kHz WAV. Max 100 MB.</span>
@@ -224,7 +218,7 @@ export default function Voices() {
         <Spinner label="Loading voices…" />
       ) : !voices.length ? (
         <EmptyState title="No voices yet">
-          Create a voice profile and upload a 5–15 second recording of yourself speaking Spanish. You can add more
+          Create a voice profile and record or upload a short sample of your speech. You can add more
           variants later (for example a whisper or shouted take tagged with the matching delivery).
         </EmptyState>
       ) : (
@@ -322,7 +316,7 @@ export default function Voices() {
                 <button className="btn btn-secondary btn-sm" onClick={() => setExpandedAdd(expandedAdd === voice.id ? null : voice.id)}>
                   {expandedAdd === voice.id ? "Close" : "+ Add reference variant"}
                 </button>
-                {!voice.references.length && <span className="warn-text">No reference yet — upload one to use this voice.</span>}
+                {!voice.references.length && <span className="warn-text">No reference yet — record or upload one to use this voice.</span>}
               </div>
 
               {expandedAdd === voice.id && (
@@ -349,15 +343,17 @@ function AddReferenceForm({ voiceId, options, onDone }: { voiceId: string; optio
   const [deliveryTag, setDeliveryTag] = useState("");
   const [isDefault, setIsDefault] = useState(false);
   const [xVector, setXVector] = useState(false);
+  const [recording, setRecording] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (recording) return;
     setError("");
     if (!file) {
-      setError("Choose an audio file first.");
+      setError("Record or upload reference audio first.");
       return;
     }
     const fd = new FormData();
@@ -382,10 +378,7 @@ function AddReferenceForm({ voiceId, options, onDone }: { voiceId: string; optio
     <form className="subform" onSubmit={submit}>
       <h3>Add reference variant</h3>
       <div className="form-grid">
-        <label className="field">
-          <span>Audio file *</span>
-          <input type="file" accept="audio/*,.wav,.mp3,.m4a,.flac,.ogg,.webm,.aac,.opus" onChange={(e) => setFile(e.target.files?.[0] || null)} />
-        </label>
+        <ReferenceAudio file={file} onChange={setFile} onActive={setRecording} disabled={busy} />
         <label className="field">
           <span>Emotion tag</span>
           <select value={emotionTag} onChange={(e) => setEmotionTag(e.target.value)}>
@@ -419,7 +412,7 @@ function AddReferenceForm({ voiceId, options, onDone }: { voiceId: string; optio
       </div>
       {error && <Notice kind="error">{error}</Notice>}
       <div className="actions-row">
-        <button className="btn btn-primary btn-sm" type="submit" disabled={busy}>{busy ? "Uploading…" : "Upload variant"}</button>
+        <button className="btn btn-primary btn-sm" type="submit" disabled={busy || recording}>{busy ? "Uploading…" : "Upload variant"}</button>
       </div>
     </form>
   );

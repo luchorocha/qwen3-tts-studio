@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import db, runtime
+from . import api_docs, db, runtime
 from .config import DATA_DIR, FRONTEND_DIST, ensure_dirs
 from .queue import Scheduler
 from .routes import generations, projects, system, voices
@@ -45,7 +45,11 @@ async def lifespan(app: FastAPI):
 
 
 def create_app() -> FastAPI:
-    app = FastAPI(title="Qwen3-TTS Studio", version="1.0.0", lifespan=lifespan)
+    app = FastAPI(
+        title="Qwen3-TTS Studio", version="1.0.0", lifespan=lifespan,
+        description=api_docs.DESCRIPTION, openapi_tags=api_docs.TAGS,
+        swagger_ui_parameters={"validatorUrl": None},
+    )
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["http://localhost:5173", "http://127.0.0.1:5173", "http://localhost:8000", "http://127.0.0.1:8000"],

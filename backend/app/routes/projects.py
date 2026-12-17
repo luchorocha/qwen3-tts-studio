@@ -9,6 +9,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 from fastapi.responses import FileResponse
 
+from ..api_docs import binary_responses
 from .. import db, runtime
 from ..audio import AudioError, build_export_zip, concat_with_silence, safe_filename, wav_duration
 from ..config import CUSTOM_VOICE_MODEL, DATA_DIR, DEFAULT_BASE_MODEL, MODEL_REGISTRY, model_installed
@@ -456,7 +457,7 @@ def combine_project(project_id: str, body: CombineBody) -> dict:
     return serialize_export(export)
 
 
-@router.get("/exports/{export_id}/audio")
+@router.get("/exports/{export_id}/audio", response_class=FileResponse, responses=binary_responses("audio/wav"))
 def export_audio(export_id: str, download: int = 0):
     export = db.get_export(export_id)
     if not export:
@@ -469,7 +470,7 @@ def export_audio(export_id: str, download: int = 0):
     return FileResponse(str(path), media_type="audio/wav", filename=f"{stem}.wav" if download else None)
 
 
-@router.get("/exports/{export_id}/download")
+@router.get("/exports/{export_id}/download", response_class=FileResponse, responses=binary_responses("application/zip"))
 def export_download(export_id: str):
     export = db.get_export(export_id)
     if not export:

@@ -8,6 +8,7 @@ from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
+from ..api_docs import binary_responses
 from .. import db
 from ..audio import AudioError, normalize_reference, safe_filename
 from ..config import ALLOWED_AUDIO_EXTENSIONS, DATA_DIR, MAX_UPLOAD_BYTES, SUPPORTED_LANGUAGES
@@ -235,7 +236,7 @@ def delete_reference(ref_id: str) -> dict:
     return {"deleted": True, "id": ref_id}
 
 
-@router.get("/references/{ref_id}/audio")
+@router.get("/references/{ref_id}/audio", response_class=FileResponse, responses=binary_responses("audio/wav"))
 def reference_audio(ref_id: str, download: int = 0):
     ref = db.get_reference(ref_id)
     if not ref:

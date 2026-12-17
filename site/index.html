@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Qwen3-TTS Studio • Local voice cloning and dialogue</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect fill='%23643fe1' width='40' height='40' rx='11'/%3E%3Cpath stroke='white' stroke-width='3' d='M8 16v8m6-13v18m6-22v26m6-20v14m6-11v8'/%3E%3C/svg%3E">
+<meta name="description" content="Listen to CPU-generated samples and install Qwen3-TTS Studio to clone voices, direct speech and export dialogue on Linux.">
+<link rel="stylesheet" href="style.css">
+<script defer src="player.js"></script>
+</head>
+<body>
+<header>
+  <a class="brand" href="#"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>Qwen3-TTS Studio</a>
+  <nav><a href="#install">Install</a><a href="#api">API</a><a href="https://github.com/luuchorocha/qwen3-tts-studio">GitHub ↗</a></nav>
+</header>
+<main>
+<section class="hero">
+  <div>
+    <small><b></b> Local speech synthesis</small>
+    <h1>Give your script<br>a <em>voice.</em></h1>
+    <p>Clone your voice, direct a cast and export a finished dialogue. Run Qwen3-TTS on your own CPU, offline after setup.</p>
+    <a class="button" href="#install">Install on Linux <span>↓</span></a>
+  </div>
+  <div class="deck">
+    <div class="row"><small>Listening room</small><small>24 kHz · WAV</small></div>
+    <h2 id="title">Neutral</h2>
+    <div class="row transport">
+      <button id="play" aria-label="Play sample"><span></span></button>
+      <div class="track"><canvas aria-hidden="true"></canvas><input type="range" aria-label="Seek through sample" min="0" max="1000" value="0"></div>
+      <output>0:00</output>
+    </div>
+    <audio preload="metadata" src="audio/05_delivery_neutral.wav"></audio>
+    <div class="choices" aria-label="Audio samples" role="group">
+      <button data-clip="05_delivery_neutral" aria-pressed="true">Neutral</button>
+      <button data-clip="05_delivery_whisper" aria-pressed="false">Whisper</button>
+      <button data-clip="05_delivery_shout" aria-pressed="false">Shout</button>
+      <button data-clip="dialogue_combined" aria-pressed="false">Dialogue</button>
+    </div>
+    <p id="note" role="status">Spanish samples generated locally with synthetic voice references.</p>
+  </div>
+</section>
+<section class="features">
+  <article><small>01 / Voices</small><h2>Start with a sample</h2><p>Record or upload 3–15 seconds of clear speech. Tag alternate takes so the Base model can select a whisper or a shout.</p></article>
+  <article><small>02 / Direction</small><h2>Shape the delivery</h2><p>Choose from nine preset speakers with the optional CustomVoice model. Give natural-language directions for tone and emotion.</p></article>
+  <article><small>03 / Dialogue</small><h2>Build a scene</h2><p>Assign voices to characters, regenerate individual lines and adjust pauses. Export a mixed WAV or a ZIP with every take in the scene.</p></article>
+</section>
+<section id="install">
+  <small>Quick start / Linux x86_64</small>
+  <h2>Set up your studio</h2>
+  <p>Install curl, Git, Bash, FFmpeg, Node.js 20+ with npm, and uv or Python 3.12. We recommend 16 GB RAM for the default model. Its weights take about 2.5 GB.</p>
+  <h3>1. Install as your regular user</h3>
+  <div class="command"><code>curl -fsSL https://raw.githubusercontent.com/luuchorocha/qwen3-tts-studio/main/install.sh | sh</code><button>Copy</button></div>
+  <h3>2. Start the local server</h3>
+  <div class="command"><code>~/.local/share/qwen3-tts-studio/start.sh</code><button>Copy</button></div>
+  <p>Open <a href="http://localhost:8000">localhost:8000 ↗</a> on the same machine.</p>
+</section>
+<section id="api">
+  <div><small>For developers</small><h2>Local HTTP API</h2><p>Upload references, queue speech jobs and download audio from your own scripts. The server has no authentication. Keep it on localhost.</p></div>
+  <div class="links"><a href="https://github.com/luuchorocha/qwen3-tts-studio/blob/main/docs/API.md">Read the API guide ↗</a><a href="openapi.json" download>Download OpenAPI JSON ↓</a></div>
+</section>
+</main>
+<footer>Qwen3-TTS Studio <a href="https://github.com/luuchorocha/qwen3-tts-studio/blob/main/docs/VALIDATION.md">Sample methodology ↗</a></footer>
+</body>
+</html>
