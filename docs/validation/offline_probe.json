@@ -1,0 +1,109 @@
+{
+  "network_probe": {
+    "attempts": [
+      {
+        "host": "1.1.1.1",
+        "port": 80,
+        "reachable": false,
+        "error": "OSError"
+      },
+      {
+        "host": "8.8.8.8",
+        "port": 53,
+        "reachable": false,
+        "error": "OSError"
+      },
+      {
+        "host": "9.9.9.9",
+        "port": 443,
+        "reachable": false,
+        "error": "OSError"
+      }
+    ],
+    "dns": "blocked (gaierror)",
+    "blocked": true
+  },
+  "generations": {
+    "base": {
+      "name": "09_offline_base_clone",
+      "ok": true,
+      "generation": {
+        "id": "72c19d4a177445e6a37d00a05894b152",
+        "model_id": "Qwen3-TTS-12Hz-0.6B-Base",
+        "model_label": "Base 0.6B — voice cloning (default)",
+        "preset_speaker": "",
+        "reference_id": "2d171ef2342642ba8edb6e6d2de0acaa",
+        "emotion": "",
+        "delivery": "",
+        "effective_instruction": "",
+        "text": "Esta frase se generó sin conexión a internet.",
+        "language": "Spanish",
+        "duration_sec": 3.04,
+        "total_ms": 24541.8,
+        "load_ms": 1283.1,
+        "prompt_ms": 453.9,
+        "talker_ms": 15456.7,
+        "decode_ms": 3880.1,
+        "rtf": 6.51,
+        "tokens": 39,
+        "peak_rss_mb": 5695.0,
+        "status": "done"
+      },
+      "metrics": {
+        "sample_rate": 24000,
+        "duration_sec": 3.04,
+        "rms_dbfs": -26.63,
+        "peak": 0.32,
+        "spectral_centroid_hz": 2846.0,
+        "median_f0_hz": 234.2
+      },
+      "audio_file": "/home/lucho/projects/luuchorocha/qwen3-tts-studio/docs/validation/audio/09_offline_base_clone.wav"
+    },
+    "custom": {
+      "name": "09_offline_custom_voice",
+      "ok": true,
+      "generation": {
+        "id": "6f749fcdfe6942b7b49c73f80855bd9d",
+        "model_id": "Qwen3-TTS-12Hz-1.7B-CustomVoice",
+        "model_label": "CustomVoice 1.7B — expressive presets (optional)",
+        "preset_speaker": "Serena",
+        "reference_id": null,
+        "emotion": "calm",
+        "delivery": "",
+        "effective_instruction": "Emotion: calm, gentle and intimate, speaking softly and closely. Speak the line in Spanish naturally, fully acting out the requested style.",
+        "text": "También funciono completamente sin conexión.",
+        "language": "Spanish",
+        "duration_sec": 2.8,
+        "total_ms": 23494.3,
+        "load_ms": 1724.3,
+        "prompt_ms": 0.0,
+        "talker_ms": 19923.7,
+        "decode_ms": 989.1,
+        "rtf": 7.47,
+        "tokens": 36,
+        "peak_rss_mb": 11503.5,
+        "status": "done"
+      },
+      "metrics": {
+        "sample_rate": 24000,
+        "duration_sec": 2.8,
+        "rms_dbfs": -22.28,
+        "peak": 0.355,
+        "spectral_centroid_hz": 3128.5,
+        "median_f0_hz": 266.7
+      },
+      "audio_file": "/home/lucho/projects/luuchorocha/qwen3-tts-studio/docs/validation/audio/09_offline_custom_voice.wav"
+    }
+  },
+  "ok": true,
+  "environment": {
+    "models_installed": {
+      "Qwen3-TTS-12Hz-0.6B-Base": true,
+      "Qwen3-TTS-12Hz-1.7B-Base": true,
+      "Qwen3-TTS-12Hz-1.7B-CustomVoice": true
+    },
+    "threads_configured": 8,
+    "cpu_count": 16,
+    "models_dir": "/home/lucho/.local/share/qwen3-tts/models"
+  }
+}

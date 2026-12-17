@@ -1,0 +1,426 @@
+import { useEffect, useRef, useState } from "react";
+import { apiDelete, apiGet, apiPatch, apiPostForm, errorMessage } from "../api";
+import { AudioPlayer, EmptyState, Notice, Spinner } from "../components/Common";
+import type { Options, Voice, VoiceReference } from "../types";
+
+const EMPTY_FORM = {
+  name: "",
+  description: "",
+  speaker_name: "",
+  language: "Spanish",
+  transcript: "",
+  emotion_tag: "",
+  delivery_tag: "",
+  is_default: true,
+  x_vector_only: false,
+};
+
+export default function Voices() {
+  const [voices, setVoices] = useState<Voice[]>([]);
+  const [options, setOptions] = useState<Options | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [showCreate, setShowCreate] = useState(false);
+  const [form, setForm] = useState({ ...EMPTY_FORM });
+  const [file, setFile] = useState<File | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [expandedAdd, setExpandedAdd] = useState<string | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [editForm, setEditForm] = useState<any>({});
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const refresh = async () => {
+    try {
+      setVoices(await apiGet<Voice[]>("/api/voices"));
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    apiGet<Options>("/api/options").then(setOptions).catch(() => {});
+    refresh();
+  }, []);
+
+  const createVoice = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    if (!form.name.trim()) {
+      setError("Voice name is required.");
+      return;
+    }
+    const fd = new FormData();
+    fd.append("name", form.name);
+    fd.append("description", form.description);
+    fd.append("speaker_name", form.speaker_name);
+    fd.append("language", form.language);
+    fd.append("transcript", form.transcript);
+    fd.append("emotion_tag", form.emotion_tag);
+    fd.append("delivery_tag", form.delivery_tag);
+    fd.append("is_default", String(form.is_default));
+    fd.append("x_vector_only", String(form.x_vector_only));
+    if (file) fd.append("file", file);
+    setCreating(true);
+    try {
+      await apiPostForm<Voice>("/api/voices", fd);
+      setForm({ ...EMPTY_FORM });
+      setFile(null);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      setShowCreate(false);
+      await refresh();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const deleteVoice = async (voice: Voice) => {
+    if (!window.confirm(`Delete voice "${voice.name}" and all its reference recordings? Generations keep their audio but lose the voice link.`)) return;
+    setError("");
+    try {
+      await apiDelete(`/api/voices/${voice.id}`);
+      await refresh();
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  };
+
+  const startEdit = (voice: Voice) => {
+    setEditing(voice.id);
+    setEditForm({ name: voice.name, speaker_name: voice.speaker_name, description: voice.description, language: voice.language });
+  };
+
+  const saveEdit = async (voiceId: string) => {
+    setError("");
+    try {
+      await apiPatch(`/api/voices/${voiceId}`, editForm);
+      setEditing(null);
+      await refresh();
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  };
+
+  const patchRef = async (ref: VoiceReference, fields: Record<string, any>) => {
+    setError("");
+    try {
+      await apiPatch(`/api/references/${ref.id}`, fields);
+      await refresh();
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  };
+
+  const deleteRef = async (ref: VoiceReference) => {
+    if (!window.confirm("Delete this reference recording?")) return;
+    setError("");
+    try {
+      await apiDelete(`/api/references/${ref.id}`);
+      await refresh();
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  };
+
+  return (
+    <div className="page">
+      <div className="page-head">
+        <div>
+          <h1>Voices</h1>
+          <p className="sub">
+            Build voice profiles from short reference recordings (3–15 s recommended, clean speech). Add multiple
+            variants per voice — tag them with emotion/delivery so Base cloning can pick a matching performance.
+          </p>
+        </div>
+        <button className="btn btn-primary" onClick={() => setShowCreate((v) => !v)}>
+          {showCreate ? "Close form" : "+ New voice"}
+        </button>
+      </div>
+
+      {error && <Notice kind="error">{error}</Notice>}
+
+      {showCreate && (
+        <form className="card" onSubmit={createVoice}>
+          <h2>New voice profile</h2>
+          <div className="form-grid">
+            <label className="field">
+              <span>Voice name *</span>
+              <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. Lucía — warm narrator" required />
+            </label>
+            <label className="field">
+              <span>Speaker name</span>
+              <input value={form.speaker_name} onChange={(e) => setForm({ ...form, speaker_name: e.target.value })} placeholder="Defaults to voice name" />
+            </label>
+            <label className="field span-2">
+              <span>Description</span>
+              <input value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Tone, age, use case…" />
+            </label>
+            <label className="field">
+              <span>Primary language</span>
+              <select value={form.language} onChange={(e) => setForm({ ...form, language: e.target.value })}>
+                {(options?.languages || ["Spanish"]).map((l) => (
+                  <option key={l} value={l}>{l}</option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              <span>Reference audio file</span>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="audio/*,.wav,.mp3,.m4a,.flac,.ogg,.webm,.aac,.opus"
+                onChange={(e) => setFile(e.target.files?.[0] || null)}
+              />
+            </label>
+            <label className="field span-2">
+              <span>Transcript of the reference (exact words spoken — strongly improves cloning quality)</span>
+              <textarea
+                rows={2}
+                value={form.transcript}
+                onChange={(e) => setForm({ ...form, transcript: e.target.value })}
+                placeholder="Escribe exactamente lo que se dice en la grabación de referencia."
+              />
+            </label>
+            <label className="field">
+              <span>Emotion tag (optional)</span>
+              <select value={form.emotion_tag} onChange={(e) => setForm({ ...form, emotion_tag: e.target.value })}>
+                <option value="">None / neutral</option>
+                {(options?.emotions || []).map((e) => (
+                  <option key={e.id} value={e.id}>{e.label}</option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              <span>Delivery tag (optional)</span>
+              <select value={form.delivery_tag} onChange={(e) => setForm({ ...form, delivery_tag: e.target.value })}>
+                <option value="">None / neutral</option>
+                {(options?.deliveries || []).map((d) => (
+                  <option key={d.id} value={d.id}>{d.label}</option>
+                ))}
+              </select>
+            </label>
+            <label className="checkbox">
+              <input type="checkbox" checked={form.is_default} onChange={(e) => setForm({ ...form, is_default: e.target.checked })} />
+              <span>Use as default reference</span>
+            </label>
+            <label className="checkbox">
+              <input type="checkbox" checked={form.x_vector_only} onChange={(e) => setForm({ ...form, x_vector_only: e.target.checked })} />
+              <span>x-vector only mode (ignores transcript, lower fidelity — only if transcript is unavailable)</span>
+            </label>
+          </div>
+          <div className="actions-row">
+            <button className="btn btn-primary" type="submit" disabled={creating}>
+              {creating ? "Uploading & normalizing…" : "Create voice"}
+            </button>
+            <span className="dim small">Audio is converted locally with FFmpeg to mono 24 kHz WAV. Max 100 MB.</span>
+          </div>
+        </form>
+      )}
+
+      {loading ? (
+        <Spinner label="Loading voices…" />
+      ) : !voices.length ? (
+        <EmptyState title="No voices yet">
+          Create a voice profile and upload a 5–15 second recording of yourself speaking Spanish. You can add more
+          variants later (for example a whisper or shouted take tagged with the matching delivery).
+        </EmptyState>
+      ) : (
+        <div className="stack">
+          {voices.map((voice) => (
+            <section className="card voice-card" key={voice.id}>
+              <div className="voice-head">
+                {editing === voice.id ? (
+                  <div className="form-grid grow">
+                    <label className="field">
+                      <span>Name</span>
+                      <input value={editForm.name} onChange={(e) => setEditForm({ ...editForm, name: e.target.value })} />
+                    </label>
+                    <label className="field">
+                      <span>Speaker name</span>
+                      <input value={editForm.speaker_name} onChange={(e) => setEditForm({ ...editForm, speaker_name: e.target.value })} />
+                    </label>
+                    <label className="field">
+                      <span>Language</span>
+                      <select value={editForm.language} onChange={(e) => setEditForm({ ...editForm, language: e.target.value })}>
+                        {(options?.languages || ["Spanish"]).map((l) => (
+                          <option key={l} value={l}>{l}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="field span-2">
+                      <span>Description</span>
+                      <input value={editForm.description} onChange={(e) => setEditForm({ ...editForm, description: e.target.value })} />
+                    </label>
+                  </div>
+                ) : (
+                  <div className="grow">
+                    <h2>{voice.name}</h2>
+                    <div className="dim small">
+                      Speaker: {voice.speaker_name || voice.name} · {voice.language} · {voice.reference_count} reference
+                      {voice.reference_count === 1 ? "" : "s"}
+                    </div>
+                    {voice.description && <p className="voice-desc">{voice.description}</p>}
+                  </div>
+                )}
+                <div className="btn-col">
+                  {editing === voice.id ? (
+                    <>
+                      <button className="btn btn-primary btn-sm" onClick={() => saveEdit(voice.id)}>Save</button>
+                      <button className="btn btn-ghost btn-sm" onClick={() => setEditing(null)}>Cancel</button>
+                    </>
+                  ) : (
+                    <>
+                      <button className="btn btn-secondary btn-sm" onClick={() => startEdit(voice)}>Edit</button>
+                      <button className="btn btn-danger btn-sm" onClick={() => deleteVoice(voice)}>Delete</button>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              <div className="ref-list">
+                {voice.references.map((ref) => (
+                  <div className="ref-item" key={ref.id}>
+                    <div className="ref-top">
+                      <div className="ref-title">
+                        <strong>{ref.original_filename || "reference.wav"}</strong>
+                        <span className="dim small">
+                          {" "}· {ref.duration_sec.toFixed(2)} s · {ref.sample_rate} Hz · uploaded {new Date(ref.created_at).toLocaleDateString()}
+                        </span>
+                        {ref.is_default && <span className="badge badge-accent">default</span>}
+                        {ref.emotion_tag && <span className="badge">emotion: {ref.emotion_tag}</span>}
+                        {ref.delivery_tag && <span className="badge">delivery: {ref.delivery_tag}</span>}
+                        {ref.x_vector_only && <span className="badge badge-warn">x-vector only</span>}
+                      </div>
+                      <div className="ref-actions">
+                        {!ref.is_default && (
+                          <button className="btn btn-ghost btn-sm" onClick={() => patchRef(ref, { is_default: true })}>Set default</button>
+                        )}
+                        <button className="btn btn-danger btn-sm" onClick={() => deleteRef(ref)}>Delete</button>
+                      </div>
+                    </div>
+                    <AudioPlayer src={ref.audio_url} />
+                    <label className="field compact-field">
+                      <span className="dim small">Transcript (editable)</span>
+                      <input
+                        key={`${ref.id}-${ref.transcript}`}
+                        defaultValue={ref.transcript}
+                        placeholder="Exact words spoken in this recording…"
+                        onBlur={(e) => {
+                          const val = e.target.value.trim();
+                          if (val !== ref.transcript) patchRef(ref, { transcript: val });
+                        }}
+                      />
+                    </label>
+                  </div>
+                ))}
+              </div>
+
+              <div className="voice-foot">
+                <button className="btn btn-secondary btn-sm" onClick={() => setExpandedAdd(expandedAdd === voice.id ? null : voice.id)}>
+                  {expandedAdd === voice.id ? "Close" : "+ Add reference variant"}
+                </button>
+                {!voice.references.length && <span className="warn-text">No reference yet — upload one to use this voice.</span>}
+              </div>
+
+              {expandedAdd === voice.id && (
+                <AddReferenceForm
+                  voiceId={voice.id}
+                  options={options}
+                  onDone={async () => {
+                    setExpandedAdd(null);
+                    await refresh();
+                  }}
+                />
+              )}
+            </section>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AddReferenceForm({ voiceId, options, onDone }: { voiceId: string; options: Options | null; onDone: () => void }) {
+  const [transcript, setTranscript] = useState("");
+  const [emotionTag, setEmotionTag] = useState("");
+  const [deliveryTag, setDeliveryTag] = useState("");
+  const [isDefault, setIsDefault] = useState(false);
+  const [xVector, setXVector] = useState(false);
+  const [file, setFile] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    if (!file) {
+      setError("Choose an audio file first.");
+      return;
+    }
+    const fd = new FormData();
+    fd.append("file", file);
+    fd.append("transcript", transcript);
+    fd.append("emotion_tag", emotionTag);
+    fd.append("delivery_tag", deliveryTag);
+    fd.append("is_default", String(isDefault));
+    fd.append("x_vector_only", String(xVector));
+    setBusy(true);
+    try {
+      await apiPostForm(`/api/voices/${voiceId}/references`, fd);
+      onDone();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form className="subform" onSubmit={submit}>
+      <h3>Add reference variant</h3>
+      <div className="form-grid">
+        <label className="field">
+          <span>Audio file *</span>
+          <input type="file" accept="audio/*,.wav,.mp3,.m4a,.flac,.ogg,.webm,.aac,.opus" onChange={(e) => setFile(e.target.files?.[0] || null)} />
+        </label>
+        <label className="field">
+          <span>Emotion tag</span>
+          <select value={emotionTag} onChange={(e) => setEmotionTag(e.target.value)}>
+            <option value="">None / neutral</option>
+            {(options?.emotions || []).map((e) => (
+              <option key={e.id} value={e.id}>{e.label}</option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          <span>Delivery tag</span>
+          <select value={deliveryTag} onChange={(e) => setDeliveryTag(e.target.value)}>
+            <option value="">None / neutral</option>
+            {(options?.deliveries || []).map((d) => (
+              <option key={d.id} value={d.id}>{d.label}</option>
+            ))}
+          </select>
+        </label>
+        <label className="field span-2">
+          <span>Transcript of this variant</span>
+          <textarea rows={2} value={transcript} onChange={(e) => setTranscript(e.target.value)} placeholder="Exact words spoken in this recording…" />
+        </label>
+        <label className="checkbox">
+          <input type="checkbox" checked={isDefault} onChange={(e) => setIsDefault(e.target.checked)} />
+          <span>Make default reference</span>
+        </label>
+        <label className="checkbox">
+          <input type="checkbox" checked={xVector} onChange={(e) => setXVector(e.target.checked)} />
+          <span>x-vector only mode</span>
+        </label>
+      </div>
+      {error && <Notice kind="error">{error}</Notice>}
+      <div className="actions-row">
+        <button className="btn btn-primary btn-sm" type="submit" disabled={busy}>{busy ? "Uploading…" : "Upload variant"}</button>
+      </div>
+    </form>
+  );
+}

@@ -1,0 +1,1 @@
+{"root":["./src/App.tsx","./src/api.ts","./src/main.tsx","./src/types.ts","./src/components/Common.tsx","./src/components/Layout.tsx","./src/pages/DialogueEditor.tsx","./src/pages/Dialogues.tsx","./src/pages/History.tsx","./src/pages/Studio.tsx","./src/pages/System.tsx","./src/pages/Voices.tsx"],"version":"5.9.3"}

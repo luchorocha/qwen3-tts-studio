@@ -1,0 +1,21 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Runtime data (DB, audio, uploads, exports, logs)
+data/
+!data/.gitkeep
+.validation-data/
+
+# Local env / artifacts
+.env
+*.log
+.DS_Store

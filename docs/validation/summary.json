@@ -1,0 +1,1384 @@
+{
+  "started_at": "2026-12-17T17:37:33+00:00",
+  "harness": "scripts/validate.py",
+  "outputs": {},
+  "results": [],
+  "generations": {
+    "refs/valeria_neutral": {
+      "label": "refs/valeria_neutral",
+      "test": "REF",
+      "generation_id": "3550f8f49520495c8f899662ab562e50",
+      "model_id": "Qwen3-TTS-12Hz-1.7B-CustomVoice",
+      "preset_speaker": "Serena",
+      "reference_id": null,
+      "emotion": "",
+      "delivery": "",
+      "effective_instruction": "",
+      "text": "Hola, me llamo Valeria y hoy quiero contarte una historia muy especial.",
+      "language": "Spanish",
+      "duration_sec": 5.12,
+      "total_ms": 40768.8,
+      "load_ms": 1647.5,
+      "prompt_ms": 0.0,
+      "talker_ms": 33776.5,
+      "decode_ms": 2033.8,
+      "rtf": 6.99,
+      "tokens": 65,
+      "peak_rss_mb": 11428.4,
+      "model_label": "CustomVoice 1.7B — expressive presets (optional)",
+      "audio_file": "audio/refs/valeria_neutral.wav",
+      "metrics": {
+        "sample_rate": 24000,
+        "duration_sec": 5.12,
+        "rms_dbfs": -23.96,
+        "peak": 0.506,
+        "spectral_centroid_hz": 2496.6,
+        "median_f0_hz": 263.7
+      }
+    },
+    "refs/valeria_whisper": {
+      "label": "refs/valeria_whisper",
+      "test": "REF",
+      "generation_id": "5c8a84f4e2694e4d8d24872d88c642f4",
+      "model_id": "Qwen3-TTS-12Hz-1.7B-CustomVoice",
+      "preset_speaker": "Serena",
+      "reference_id": null,
+      "emotion": "",
+      "delivery": "whisper",
+      "effective_instruction": "Delivery: in a whisper, very quiet and breathy. Speak the line in Spanish naturally, fully acting out the requested style.",
+      "text": "Escúchame con atención, esto es un secreto que nadie más debe saber.",
+      "language": "Spanish",
+      "duration_sec": 8.08,
+      "total_ms": 57176.6,
+      "load_ms": 0.0,
+      "prompt_ms": 0.0,
+      "talker_ms": 53717.6,
+      "decode_ms": 3425.7,
+      "rtf": 7.07,
+      "tokens": 102,
+      "peak_rss_mb": 11428.4,
+      "model_label": "CustomVoice 1.7B — expressive presets (optional)",
+      "audio_file": "audio/refs/valeria_whisper.wav",
+      "metrics": {
+        "sample_rate": 24000,
+        "duration_sec": 8.08,
+        "rms_dbfs": -26.25,
+        "peak": 0.382,
+        "spectral_centroid_hz": 3398.1,
+        "median_f0_hz": 186.8
+      }
+    },
+    "refs/valeria_fear": {
+      "label": "refs/valeria_fear",
+      "test": "REF",
+      "generation_id": "e118dc5bc7b041fa96b3e44109429dce",
+      "model_id": "Qwen3-TTS-12Hz-1.7B-CustomVoice",
+      "preset_speaker": "Serena",
+      "reference_id": null,
+      "emotion": "fear",
+      "delivery": "",
+      "effective_instruction": "Emotion: terrified and anxious, voice trembling with fear. Speak the line in Spanish naturally, fully acting out the requested style.",
+      "text": "No sé qué está pasando, tengo mucho miedo, por favor ayúdame.",
+      "language": "Spanish",
+      "duration_sec": 5.76,
+      "total_ms": 41669.0,
+      "load_ms": 0.0,
+      "prompt_ms": 0.0,
+      "talker_ms": 39065.5,
+      "decode_ms": 2535.4,
+      "rtf": 7.22,
+      "tokens": 73,
+      "peak_rss_mb": 11428.4,
+      "model_label": "CustomVoice 1.7B — expressive presets (optional)",
+      "audio_file": "audio/refs/valeria_fear.wav",
+      "metrics": {
+        "sample_rate": 24000,
+        "duration_sec": 5.76,
+        "rms_dbfs": -30.26,
+        "peak": 0.198,
+        "spectral_centroid_hz": 2941.6,
+        "median_f0_hz": 258.1
+      }
+    },
+    "refs/valeria_shout": {
+      "label": "refs/valeria_shout",
+      "test": "REF",
+      "generation_id": "e484c5e56b944c0582dc4d14fc8069e9",
+      "model_id": "Qwen3-TTS-12Hz-1.7B-CustomVoice",
+      "preset_speaker": "Serena",
+      "reference_id": null,
+      "emotion": "anger",
+      "delivery": "shout",
+      "effective_instruction": "Emotion: furious and frustrated, voice sharp with anger. Delivery: shouting loudly with full force. Speak the line in Spanish naturally, fully acting out the requested style.",
+      "text": "¡Basta ya! ¡No voy a permitir que sigas hablando así!",
+      "language": "Spanish",
+      "duration_sec": 3.12,
+      "total_ms": 22893.1,
+      "load_ms": 0.0,
+      "prompt_ms": 0.0,
+      "talker_ms": 21834.3,
+      "decode_ms": 1028.5,
+      "rtf": 7.33,
+      "tokens": 40,
+      "peak_rss_mb": 11428.4,
+      "model_label": "CustomVoice 1.7B — expressive presets (optional)",
+      "audio_file": "audio/refs/valeria_shout.wav",
+      "metrics": {
+        "sample_rate": 24000,
+        "duration_sec": 3.12,
+        "rms_dbfs": -25.71,
+        "peak": 0.457,
+        "spectral_centroid_hz": 3339.3,
+        "median_f0_hz": 333.3
+      }
+    },
+    "refs/mateo_neutral": {
+      "label": "refs/mateo_neutral",
+      "test": "REF",
+      "generation_id": "64a24ec91aa64d13b279e7c90ea88a27",
+      "model_id": "Qwen3-TTS-12Hz-1.7B-CustomVoice",
+      "preset_speaker": "Ryan",
+      "reference_id": null,
+      "emotion": "",
+      "delivery": "",
+      "effective_instruction": "",
+      "text": "Buenas noches, soy Mateo y esta es mi voz para los diálogos de la historia.",
+      "language": "Spanish",
+      "duration_sec": 11.84,
+      "total_ms": 87107.4,
+      "load_ms": 0.0,
+      "prompt_ms": 0.0,
+      "talker_ms": 81373.4,
+      "decode_ms": 5703.6,
+      "rtf": 7.35,
+      "tokens": 149,
+      "peak_rss_mb": 11428.4,
+      "model_label": "CustomVoice 1.7B — expressive presets (optional)",
+      "audio_file": "audio/refs/mateo_neutral.wav",
+      "metrics": {
+        "sample_rate": 24000,
+        "duration_sec": 11.84,
+        "rms_dbfs": -27.84,
+        "peak": 0.566,
+        "spectral_centroid_hz": 2015.4,
+        "median_f0_hz": 129.0
+      }
+    },
+    "01_spanish_clone_valeria": {
+      "label": "01_spanish_clone_valeria",
+      "test": "T1",
+      "generation_id": "d965457e7ab049839c58737d6c090ef6",
+      "model_id": "Qwen3-TTS-12Hz-0.6B-Base",
+      "preset_speaker": "",
+      "reference_id": "2d171ef2342642ba8edb6e6d2de0acaa",
+      "emotion": "",
+      "delivery": "",
+      "effective_instruction": "",
+      "text": "La noche estaba tranquila y las luces de la ciudad brillaban sobre el río.",
+      "language": "Spanish",
+      "duration_sec": 4.56,
+      "total_ms": 30556.7,
+      "load_ms": 1287.1,
+      "prompt_ms": 405.9,
+      "talker_ms": 23235.7,
+      "decode_ms": 4492.1,
+      "rtf": 6.17,
+      "tokens": 58,
+      "peak_rss_mb": 11428.4,
+      "model_label": "Base 0.6B — voice cloning (default)",
+      "audio_file": "audio/01_spanish_clone_valeria.wav",
+      "metrics": {
+        "sample_rate": 24000,
+        "duration_sec": 4.56,
+        "rms_dbfs": -24.9,
+        "peak": 0.336,
+        "spectral_centroid_hz": 2728.4,
+        "median_f0_hz": 244.9
+      }
+    },
+    "03_distinct_mateo": {
+      "label": "03_distinct_mateo",
+      "test": "T3",
+      "generation_id": "ab737d936e81419593e7253240eedb40",
+      "model_id": "Qwen3-TTS-12Hz-0.6B-Base",
+      "preset_speaker": "",
+      "reference_id": "ea1acdd77d8444d686c7d60aaf76af55",
+      "emotion": "",
+      "delivery": "",
+      "effective_instruction": "",
+      "text": "La noche estaba tranquila y las luces de la ciudad brillaban sobre el río.",
+      "language": "Spanish",
+      "duration_sec": 6.4,
+      "total_ms": 42308.0,
+      "load_ms": 0.0,
+      "prompt_ms": 572.3,
+      "talker_ms": 32937.0,
+      "decode_ms": 8770.4,
+      "rtf": 6.61,
+      "tokens": 81,
+      "peak_rss_mb": 11428.4,
+      "model_label": "Base 0.6B — voice cloning (default)",
+      "audio_file": "audio/03_distinct_mateo.wav",
+      "metrics": {
+        "sample_rate": 24000,
+        "duration_sec": 6.4,
+        "rms_dbfs": -31.66,
+        "peak": 0.195,
+        "spectral_centroid_hz": 1686.6,
+        "median_f0_hz": 119.4
+      }
+    },
+    "04_emotion_fear_variant": {
+      "label": "04_emotion_fear_variant",
+      "test": "T4",
+      "generation_id": "025bc20bb1f2448c980fc0c67659d615",
+      "model_id": "Qwen3-TTS-12Hz-0.6B-Base",
+      "preset_speaker": "",
+      "reference_id": "920ad98f29de4c89954f76e826a38c6f",
+      "emotion": "fear",
+      "delivery": "",
+      "effective_instruction": "",
+      "text": "¿Quién anda ahí? Siento que alguien nos observa desde la oscuridad.",
+      "language": "Spanish",
+      "duration_sec": 4.4,
+      "total_ms": 27684.7,
+      "load_ms": 0.0,
+      "prompt_ms": 272.2,
+      "talker_ms": 22439.2,
+      "decode_ms": 4912.7,
+      "rtf": 6.28,
+      "tokens": 56,
+      "peak_rss_mb": 11428.4,
+      "model_label": "Base 0.6B — voice cloning (default)",
+      "audio_file": "audio/04_emotion_fear_variant.wav",
+      "metrics": {
+        "sample_rate": 24000,
+        "duration_sec": 4.4,
+        "rms_dbfs": -31.28,
+        "peak": 0.152,
+        "spectral_centroid_hz": 3361.3,
+        "median_f0_hz": 244.9
+      }
+    },
+    "04_emotion_fear_neutral_ref": {
+      "label": "04_emotion_fear_neutral_ref",
+      "test": "T4",
+      "generation_id": "98c9463af27042dba0fb8860c75267ab",
+      "model_id": "Qwen3-TTS-12Hz-0.6B-Base",
+      "preset_speaker": "",
+      "reference_id": "2d171ef2342642ba8edb6e6d2de0acaa",
+      "emotion": "",
+      "delivery": "",
+      "effective_instruction": "",
+      "text": "¿Quién anda ahí? Siento que alguien nos observa desde la oscuridad.",
+      "language": "Spanish",
+      "duration_sec": 4.08,
+      "total_ms": 25094.2,
+      "load_ms": 0.0,
+      "prompt_ms": 0.0,
+      "talker_ms": 20746.2,
+      "decode_ms": 4286.7,
+      "rtf": 6.14,
+      "tokens": 52,
+      "peak_rss_mb": 11428.4,
+      "model_label": "Base 0.6B — voice cloning (default)",
+      "audio_file": "audio/04_emotion_fear_neutral_ref.wav",
+      "metrics": {
+        "sample_rate": 24000,
+        "duration_sec": 4.08,
+        "rms_dbfs": -25.37,
+        "peak": 0.313,
+        "spectral_centroid_hz": 3088.1,
+        "median_f0_hz": 285.7
+      }
+    },
+    "04_emotion_happiness_fallback": {
+      "label": "04_emotion_happiness_fallback",
+      "test": "T4",
+      "generation_id": "d7d5397cc490430b94405b155f9c61c6",
+      "model_id": "Qwen3-TTS-12Hz-0.6B-Base",
+      "preset_speaker": "",
+      "reference_id": "2d171ef2342642ba8edb6e6d2de0acaa",
+      "emotion": "happiness",
+      "delivery": "",
+      "effective_instruction": "",
+      "text": "Ja, ja, ja, qué alegría verte de nuevo.",
+      "language": "Spanish",
+      "duration_sec": 2.24,
+      "total_ms": 15028.0,
+      "load_ms": 0.0,
+      "prompt_ms": 0.0,
+      "talker_ms": 11505.7,
+      "decode_ms": 3463.8,
+      "rtf": 6.68,
+      "tokens": 29,
+      "peak_rss_mb": 11428.4,
+      "model_label": "Base 0.6B — voice cloning (default)",
+      "audio_file": "audio/04_emotion_happiness_fallback.wav",
+      "metrics": {
+        "sample_rate": 24000,
+        "duration_sec": 2.24,
+        "rms_dbfs": -24.89,
+        "peak": 0.339,
+        "spectral_centroid_hz": 2373.3,
+        "median_f0_hz": 255.3
+      }
+    },
+    "04_preset_ryan_neutral": {
+      "label": "04_preset_ryan_neutral",
+      "test": "T4",
+      "generation_id": "a9a95d7fc9534f82a0c3c4518dd42e97",
+      "model_id": "Qwen3-TTS-12Hz-1.7B-CustomVoice",
+      "preset_speaker": "Ryan",
+      "reference_id": null,
+      "emotion": "",
+      "delivery": "",
+      "effective_instruction": "",
+      "text": "¡No puedo creer lo que has hecho! ¡Esto es completamente inaceptable!",
+      "language": "Spanish",
+      "duration_sec": 5.84,
+      "total_ms": 46199.8,
+      "load_ms": 1757.1,
+      "prompt_ms": 0.0,
+      "talker_ms": 40766.4,
+      "decode_ms": 2764.5,
+      "rtf": 7.45,
+      "tokens": 74,
+      "peak_rss_mb": 11588.9,
+      "model_label": "CustomVoice 1.7B — expressive presets (optional)",
+      "audio_file": "audio/04_preset_ryan_neutral.wav",
+      "metrics": {
+        "sample_rate": 24000,
+        "duration_sec": 5.84,
+        "rms_dbfs": -19.1,
+        "peak": 0.635,
+        "spectral_centroid_hz": 1848.1,
+        "median_f0_hz": 222.2
+      }
+    },
+    "04_preset_ryan_angry_shout": {
+      "label": "04_preset_ryan_angry_shout",
+      "test": "T4",
+      "generation_id": "47d7df8849054006b4609c5df01307d4",
+      "model_id": "Qwen3-TTS-12Hz-1.7B-CustomVoice",
+      "preset_speaker": "Ryan",
+      "reference_id": null,
+      "emotion": "anger",
+      "delivery": "shout",
+      "effective_instruction": "Emotion: furious and frustrated, voice sharp with anger. Delivery: shouting loudly with full force. Speak the line in Spanish naturally, fully acting out the requested style.",
+      "text": "¡No puedo creer lo que has hecho! ¡Esto es completamente inaceptable!",
+      "language": "Spanish",
+      "duration_sec": 5.68,
+      "total_ms": 43048.7,
+      "load_ms": 0.0,
+      "prompt_ms": 0.0,
+      "talker_ms": 40351.7,
+      "decode_ms": 2627.1,
+      "rtf": 7.57,
+      "tokens": 72,
+      "peak_rss_mb": 11588.9,
+      "model_label": "CustomVoice 1.7B — expressive presets (optional)",
+      "audio_file": "audio/04_preset_ryan_angry_shout.wav",
+      "metrics": {
+        "sample_rate": 24000,
+        "duration_sec": 5.68,
+        "rms_dbfs": -22.78,
+        "peak": 0.593,
+        "spectral_centroid_hz": 2308.8,
+        "median_f0_hz": 258.1
+      }
+    },
+    "05_delivery_neutral": {
+      "label": "05_delivery_neutral",
+      "test": "T5",
+      "generation_id": "887ccdd9ce2d400ebe55788ba59206ba",
+      "model_id": "Qwen3-TTS-12Hz-0.6B-Base",
+      "preset_speaker": "",
+      "reference_id": "2d171ef2342642ba8edb6e6d2de0acaa",
+      "emotion": "",
+      "delivery": "",
+      "effective_instruction": "",
+      "text": "No puedo creer lo que está pasando aquí.",
+      "language": "Spanish",
+      "duration_sec": 2.24,
+      "total_ms": 16516.1,
+      "load_ms": 1323.3,
+      "prompt_ms": 250.5,
+      "talker_ms": 11355.0,
+      "decode_ms": 2417.3,
+      "rtf": 6.26,
+      "tokens": 29,
+      "peak_rss_mb": 11588.9,
+      "model_label": "Base 0.6B — voice cloning (default)",
+      "audio_file": "audio/05_delivery_neutral.wav",
+      "metrics": {
+        "sample_rate": 24000,
+        "duration_sec": 2.24,
+        "rms_dbfs": -24.61,
+        "peak": 0.297,
+        "spectral_centroid_hz": 2461.9,
+        "median_f0_hz": 260.9
+      }
+    },
+    "05_delivery_whisper": {
+      "label": "05_delivery_whisper",
+      "test": "T5",
+      "generation_id": "29acadd619fb4dcba36bff57553fce4d",
+      "model_id": "Qwen3-TTS-12Hz-0.6B-Base",
+      "preset_speaker": "",
+      "reference_id": "7a1d73ee5e6c429eb10bbadf974fcdf0",
+      "emotion": "",
+      "delivery": "whisper",
+      "effective_instruction": "",
+      "text": "No puedo creer lo que está pasando aquí.",
+      "language": "Spanish",
+      "duration_sec": 3.04,
+      "total_ms": 19768.5,
+      "load_ms": 0.0,
+      "prompt_ms": 396.2,
+      "talker_ms": 15520.4,
+      "decode_ms": 3837.2,
+      "rtf": 6.5,
+      "tokens": 39,
+      "peak_rss_mb": 11588.9,
+      "model_label": "Base 0.6B — voice cloning (default)",
+      "audio_file": "audio/05_delivery_whisper.wav",
+      "metrics": {
+        "sample_rate": 24000,
+        "duration_sec": 3.04,
+        "rms_dbfs": -27.82,
+        "peak": 0.198,
+        "spectral_centroid_hz": 2650.3,
+        "median_f0_hz": 175.2
+      }
+    },
+    "05_delivery_shout": {
+      "label": "05_delivery_shout",
+      "test": "T5",
+      "generation_id": "d0e2643013ee4e23a35a2264812f1e7a",
+      "model_id": "Qwen3-TTS-12Hz-0.6B-Base",
+      "preset_speaker": "",
+      "reference_id": "e8eb2d3832624b7fbb358dc6d01cd543",
+      "emotion": "",
+      "delivery": "shout",
+      "effective_instruction": "",
+      "text": "No puedo creer lo que está pasando aquí.",
+      "language": "Spanish",
+      "duration_sec": 2.24,
+      "total_ms": 13290.9,
+      "load_ms": 0.0,
+      "prompt_ms": 174.9,
+      "talker_ms": 11310.5,
+      "decode_ms": 1783.2,
+      "rtf": 5.92,
+      "tokens": 29,
+      "peak_rss_mb": 11588.9,
+      "model_label": "Base 0.6B — voice cloning (default)",
+      "audio_file": "audio/05_delivery_shout.wav",
+      "metrics": {
+        "sample_rate": 24000,
+        "duration_sec": 2.24,
+        "rms_dbfs": -26.94,
+        "peak": 0.272,
+        "spectral_centroid_hz": 3172.4,
+        "median_f0_hz": 338.0
+      }
+    },
+    "06_dialogue_line_1": {
+      "model_id": "Qwen3-TTS-12Hz-0.6B-Base",
+      "preset_speaker": "",
+      "reference_id": "7a1d73ee5e6c429eb10bbadf974fcdf0",
+      "emotion": "",
+      "delivery": "whisper",
+      "effective_instruction": "",
+      "text": "¿Dónde estabas anoche? Te estuve llamando durante horas.",
+      "language": "Spanish",
+      "duration_sec": 4.32,
+      "total_ms": 26286.7,
+      "load_ms": 0.0,
+      "prompt_ms": 0.0,
+      "talker_ms": 21870.8,
+      "decode_ms": 4390.4,
+      "rtf": 6.08,
+      "tokens": 55,
+      "peak_rss_mb": 11588.9,
+      "model_label": "Base 0.6B — voice cloning (default)",
+      "label": "dialogue/line_01",
+      "test": "T6",
+      "generation_id": "04627014ec664e5286678e60a479d4f0",
+      "audio_file": "audio/dialogue/line_01_valeria.wav",
+      "metrics": {
+        "sample_rate": 24000,
+        "duration_sec": 4.32,
+        "rms_dbfs": -24.42,
+        "peak": 0.459,
+        "spectral_centroid_hz": 2783.5,
+        "median_f0_hz": 171.4
+      }
+    },
+    "06_dialogue_line_2": {
+      "model_id": "Qwen3-TTS-12Hz-0.6B-Base",
+      "preset_speaker": "",
+      "reference_id": "ea1acdd77d8444d686c7d60aaf76af55",
+      "emotion": "",
+      "delivery": "",
+      "effective_instruction": "",
+      "text": "Estaba trabajando hasta tarde y no vi el teléfono.",
+      "language": "Spanish",
+      "duration_sec": 3.12,
+      "total_ms": 22765.0,
+      "load_ms": 0.0,
+      "prompt_ms": 525.9,
+      "talker_ms": 16120.2,
+      "decode_ms": 6091.5,
+      "rtf": 7.29,
+      "tokens": 40,
+      "peak_rss_mb": 11588.9,
+      "model_label": "Base 0.6B — voice cloning (default)",
+      "label": "dialogue/line_02",
+      "test": "T6",
+      "generation_id": "8a81479d0a854d3397c553608dd51a54",
+      "audio_file": "audio/dialogue/line_02_mateo.wav",
+      "metrics": {
+        "sample_rate": 24000,
+        "duration_sec": 3.12,
+        "rms_dbfs": -31.68,
+        "peak": 0.185,
+        "spectral_centroid_hz": 1404.1,
+        "median_f0_hz": 120.3
+      }
+    },
+    "06_dialogue_line_3": {
+      "model_id": "Qwen3-TTS-12Hz-0.6B-Base",
+      "preset_speaker": "",
+      "reference_id": "920ad98f29de4c89954f76e826a38c6f",
+      "emotion": "fear",
+      "delivery": "",
+      "effective_instruction": "",
+      "text": "No te creo. Siento que me estás ocultando algo.",
+      "language": "Spanish",
+      "duration_sec": 4.4,
+      "total_ms": 26202.9,
+      "load_ms": 0.0,
+      "prompt_ms": 279.7,
+      "talker_ms": 22127.5,
+      "decode_ms": 3735.0,
+      "rtf": 5.94,
+      "tokens": 56,
+      "peak_rss_mb": 11588.9,
+      "model_label": "Base 0.6B — voice cloning (default)",
+      "label": "dialogue/line_03",
+      "test": "T6",
+      "generation_id": "bb6bc420d37f4a5d9532cefffedb5734",
+      "audio_file": "audio/dialogue/line_03_valeria.wav",
+      "metrics": {
+        "sample_rate": 24000,
+        "duration_sec": 4.4,
+        "rms_dbfs": -31.19,
+        "peak": 0.131,
+        "spectral_centroid_hz": 2914.7,
+        "median_f0_hz": 240.0
+      }
+    },
+    "06_dialogue_line_4": {
+      "model_id": "Qwen3-TTS-12Hz-0.6B-Base",
+      "preset_speaker": "",
+      "reference_id": "ea1acdd77d8444d686c7d60aaf76af55",
+      "emotion": "",
+      "delivery": "",
+      "effective_instruction": "",
+      "text": "Cálmate, por favor. Te lo puedo explicar todo.",
+      "language": "Spanish",
+      "duration_sec": 3.92,
+      "total_ms": 26838.3,
+      "load_ms": 0.0,
+      "prompt_ms": 0.0,
+      "talker_ms": 20108.7,
+      "decode_ms": 6702.5,
+      "rtf": 6.84,
+      "tokens": 50,
+      "peak_rss_mb": 11588.9,
+      "model_label": "Base 0.6B — voice cloning (default)",
+      "label": "dialogue/line_04",
+      "test": "T6",
+      "generation_id": "1b0815ee1d8d47fdbb1c27abbbdf2940",
+      "audio_file": "audio/dialogue/line_04_mateo.wav",
+      "metrics": {
+        "sample_rate": 24000,
+        "duration_sec": 3.92,
+        "rms_dbfs": -33.58,
+        "peak": 0.186,
+        "spectral_centroid_hz": 1286.4,
+        "median_f0_hz": 99.2
+      }
+    },
+    "06_dialogue_line_2_regenerated": {
+      "model_id": "Qwen3-TTS-12Hz-0.6B-Base",
+      "preset_speaker": "",
+      "reference_id": "ea1acdd77d8444d686c7d60aaf76af55",
+      "emotion": "",
+      "delivery": "",
+      "effective_instruction": "",
+      "text": "Estaba trabajando hasta tarde y no vi el teléfono.",
+      "language": "Spanish",
+      "duration_sec": 3.92,
+      "total_ms": 27170.9,
+      "load_ms": 0.0,
+      "prompt_ms": 0.0,
+      "talker_ms": 20682.8,
+      "decode_ms": 6460.5,
+      "rtf": 6.92,
+      "tokens": 50,
+      "peak_rss_mb": 11588.9,
+      "model_label": "Base 0.6B — voice cloning (default)",
+      "label": "dialogue/line_02_mateo_regenerated",
+      "test": "T6",
+      "generation_id": "2131045b13c9494d9387426f0ea3964c",
+      "audio_file": "audio/dialogue/line_02_mateo_regenerated.wav",
+      "metrics": {
+        "sample_rate": 24000,
+        "duration_sec": 3.92,
+        "rms_dbfs": -29.27,
+        "peak": 0.224,
+        "spectral_centroid_hz": 1732.4,
+        "median_f0_hz": 135.6
+      }
+    },
+    "09_offline_base_clone": {
+      "model_id": "Qwen3-TTS-12Hz-0.6B-Base",
+      "preset_speaker": "",
+      "reference_id": "2d171ef2342642ba8edb6e6d2de0acaa",
+      "emotion": "",
+      "delivery": "",
+      "effective_instruction": "",
+      "text": "Esta frase se generó sin conexión a internet.",
+      "language": "Spanish",
+      "duration_sec": 3.04,
+      "load_ms": 1283.1,
+      "prompt_ms": 453.9,
+      "talker_ms": 15456.7,
+      "decode_ms": 3880.1,
+      "total_ms": 24541.8,
+      "rtf": 6.51,
+      "tokens": 39,
+      "peak_rss_mb": 5695.0,
+      "model_label": "Base 0.6B — voice cloning (default)",
+      "label": "09_offline_base_clone",
+      "test": "T9",
+      "generation_id": "72c19d4a177445e6a37d00a05894b152",
+      "audio_file": "audio/09_offline_base_clone.wav",
+      "metrics": {
+        "sample_rate": 24000,
+        "duration_sec": 3.04,
+        "rms_dbfs": -26.63,
+        "peak": 0.32,
+        "spectral_centroid_hz": 2846.0,
+        "median_f0_hz": 234.2
+      }
+    },
+    "09_offline_custom_voice": {
+      "model_id": "Qwen3-TTS-12Hz-1.7B-CustomVoice",
+      "preset_speaker": "Serena",
+      "reference_id": null,
+      "emotion": "calm",
+      "delivery": "",
+      "effective_instruction": "Emotion: calm, gentle and intimate, speaking softly and closely. Speak the line in Spanish naturally, fully acting out the requested style.",
+      "text": "También funciono completamente sin conexión.",
+      "language": "Spanish",
+      "duration_sec": 2.8,
+      "load_ms": 1724.3,
+      "prompt_ms": 0.0,
+      "talker_ms": 19923.7,
+      "decode_ms": 989.1,
+      "total_ms": 23494.3,
+      "rtf": 7.47,
+      "tokens": 36,
+      "peak_rss_mb": 11503.5,
+      "model_label": "CustomVoice 1.7B — expressive presets (optional)",
+      "label": "09_offline_custom_voice",
+      "test": "T9",
+      "generation_id": "6f749fcdfe6942b7b49c73f80855bd9d",
+      "audio_file": "audio/09_offline_custom_voice.wav",
+      "metrics": {
+        "sample_rate": 24000,
+        "duration_sec": 2.8,
+        "rms_dbfs": -22.28,
+        "peak": 0.355,
+        "spectral_centroid_hz": 3128.5,
+        "median_f0_hz": 266.7
+      }
+    }
+  },
+  "environment": {
+    "threads_configured": 8,
+    "cpu_count": 16,
+    "device_configured": "cpu",
+    "models_installed": {
+      "Qwen3-TTS-12Hz-0.6B-Base": true,
+      "Qwen3-TTS-12Hz-1.7B-Base": true,
+      "Qwen3-TTS-12Hz-1.7B-CustomVoice": true
+    },
+    "models_dir": "/home/lucho/.local/share/qwen3-tts/models",
+    "platform": "Linux-7.0.0-48-generic-x86_64-desconocido-with-glibc2.43",
+    "python": "3.12.13",
+    "torch": "2.9.1+cpu",
+    "threads_env_override": "8",
+    "offline_env_flags_in_start_sh": [
+      "HF_HUB_OFFLINE=1",
+      "TRANSFORMERS_OFFLINE=1",
+      "HF_DATASETS_OFFLINE=1"
+    ]
+  },
+  "voices": {
+    "valeria": {
+      "id": "8d4478cb59e84723a9b4b8bd724e2766",
+      "refs": {
+        "valeria_neutral": "2d171ef2342642ba8edb6e6d2de0acaa",
+        "valeria_whisper": "7a1d73ee5e6c429eb10bbadf974fcdf0",
+        "valeria_fear": "920ad98f29de4c89954f76e826a38c6f",
+        "valeria_shout": "e8eb2d3832624b7fbb358dc6d01cd543",
+        "mateo_neutral": "ea1acdd77d8444d686c7d60aaf76af55"
+      }
+    },
+    "mateo": {
+      "id": "0a5f49b5edb04436aacc1a447c1f9907",
+      "refs": {
+        "mateo_neutral": "ea1acdd77d8444d686c7d60aaf76af55"
+      }
+    }
+  },
+  "observations": [
+    {
+      "test": "T4",
+      "finding": "CustomVoice angry+shout take vs neutral same speaker/text",
+      "metrics": {
+        "neutral": {
+          "rms_dbfs": -19.1,
+          "duration_sec": 5.84,
+          "median_f0_hz": 222.2,
+          "spectral_centroid_hz": 1848.1
+        },
+        "angry_shout": {
+          "rms_dbfs": -22.78,
+          "duration_sec": 5.68,
+          "median_f0_hz": 258.1,
+          "spectral_centroid_hz": 2308.8
+        }
+      },
+      "note": "Objective proxies only. The instructed take differed in duration/F0/RMS; average RMS was not higher. Listen to the WAVs in audio/ to judge perceived emotion."
+    },
+    {
+      "test": "T5",
+      "finding": "RMS loudness ordering whisper < neutral < shout did NOT hold for this reference set",
+      "metrics": {
+        "neutral": {
+          "rms_dbfs": -24.61,
+          "median_f0_hz": 260.9,
+          "spectral_centroid_hz": 2461.9
+        },
+        "whisper": {
+          "rms_dbfs": -27.82,
+          "median_f0_hz": 175.2,
+          "spectral_centroid_hz": 2650.3
+        },
+        "shout": {
+          "rms_dbfs": -26.94,
+          "median_f0_hz": 338.0,
+          "spectral_centroid_hz": 3172.4
+        }
+      },
+      "note": "Average RMS is not a reliable shout detector: a shouted take can be peakier yet lower in average RMS. T5 audio deltas and raw metrics are reported; listen to the WAVs to judge delivery."
+    }
+  ],
+  "dialogue_project_id": "687d87b625394c9f8f4ab3d3d0e1f990",
+  "dialogue": {
+    "project_id": "687d87b625394c9f8f4ab3d3d0e1f990",
+    "export_id": "ea3ad9915778409c9138869b3964cbf5",
+    "silence_sec": 0.6,
+    "lines": [
+      {
+        "position": 1,
+        "line_id": "9be8c7957fd64a08a402a9e49cb9911a",
+        "character_id": "597697b9a88649a9965bb6b42c0d7b89",
+        "text": "¿Dónde estabas anoche? Te estuve llamando durante horas.",
+        "emotion": "",
+        "delivery": "whisper",
+        "generation_id": "04627014ec664e5286678e60a479d4f0",
+        "reference_id": "7a1d73ee5e6c429eb10bbadf974fcdf0",
+        "instruction": "",
+        "duration_sec": 4.32,
+        "total_ms": 26286.7,
+        "rtf": 6.08,
+        "audio_file": "audio/dialogue/line_01_valeria.wav",
+        "character": "Valeria"
+      },
+      {
+        "position": 2,
+        "line_id": "3a71d2b3d01b4b579596f04ea6d8cb7e",
+        "character_id": "0df821d198084ea4950c82d26350cb7a",
+        "text": "Estaba trabajando hasta tarde y no vi el teléfono.",
+        "emotion": "",
+        "delivery": "",
+        "generation_id": "2131045b13c9494d9387426f0ea3964c",
+        "reference_id": "ea1acdd77d8444d686c7d60aaf76af55",
+        "instruction": "",
+        "duration_sec": 3.92,
+        "total_ms": 22765.0,
+        "rtf": 7.29,
+        "audio_file": "audio/dialogue/line_02_mateo.wav",
+        "character": "Mateo"
+      },
+      {
+        "position": 3,
+        "line_id": "ffe37b04854d4652b04461d36610a1d2",
+        "character_id": "597697b9a88649a9965bb6b42c0d7b89",
+        "text": "No te creo. Siento que me estás ocultando algo.",
+        "emotion": "fear",
+        "delivery": "",
+        "generation_id": "bb6bc420d37f4a5d9532cefffedb5734",
+        "reference_id": "920ad98f29de4c89954f76e826a38c6f",
+        "instruction": "",
+        "duration_sec": 4.4,
+        "total_ms": 26202.9,
+        "rtf": 5.94,
+        "audio_file": "audio/dialogue/line_03_valeria.wav",
+        "character": "Valeria"
+      },
+      {
+        "position": 4,
+        "line_id": "5d12dffbc02d4f66ad2d3f7fd122969d",
+        "character_id": "0df821d198084ea4950c82d26350cb7a",
+        "text": "Cálmate, por favor. Te lo puedo explicar todo.",
+        "emotion": "",
+        "delivery": "",
+        "generation_id": "1b0815ee1d8d47fdbb1c27abbbdf2940",
+        "reference_id": "ea1acdd77d8444d686c7d60aaf76af55",
+        "instruction": "",
+        "duration_sec": 3.92,
+        "total_ms": 26838.3,
+        "rtf": 6.84,
+        "audio_file": "audio/dialogue/line_04_mateo.wav",
+        "character": "Mateo"
+      }
+    ],
+    "expected_duration_sec": 18.36,
+    "export_duration_sec": 18.36,
+    "combined_metrics": {
+      "sample_rate": 24000,
+      "duration_sec": 18.36,
+      "rms_dbfs": -28.61,
+      "peak": 0.459,
+      "spectral_centroid_hz": 2169.8,
+      "median_f0_hz": 167.8
+    },
+    "zip_entries": [
+      "dialogue.wav",
+      "lines/01_Valeria_9be8c7.wav",
+      "lines/02_Mateo_3a71d2.wav",
+      "lines/03_Valeria_ffe37b.wav",
+      "lines/04_Mateo_5d12df.wav",
+      "manifest.json",
+      "README.txt"
+    ]
+  },
+  "pre_restart_generations_total": 20,
+  "offline": {
+    "network_probe": {
+      "attempts": [
+        {
+          "host": "1.1.1.1",
+          "port": 80,
+          "reachable": false,
+          "error": "OSError"
+        },
+        {
+          "host": "8.8.8.8",
+          "port": 53,
+          "reachable": false,
+          "error": "OSError"
+        },
+        {
+          "host": "9.9.9.9",
+          "port": 443,
+          "reachable": false,
+          "error": "OSError"
+        }
+      ],
+      "dns": "blocked (gaierror)",
+      "blocked": true
+    },
+    "generations": {
+      "base": {
+        "name": "09_offline_base_clone",
+        "ok": true,
+        "generation": {
+          "id": "72c19d4a177445e6a37d00a05894b152",
+          "model_id": "Qwen3-TTS-12Hz-0.6B-Base",
+          "model_label": "Base 0.6B — voice cloning (default)",
+          "preset_speaker": "",
+          "reference_id": "2d171ef2342642ba8edb6e6d2de0acaa",
+          "emotion": "",
+          "delivery": "",
+          "effective_instruction": "",
+          "text": "Esta frase se generó sin conexión a internet.",
+          "language": "Spanish",
+          "duration_sec": 3.04,
+          "total_ms": 24541.8,
+          "load_ms": 1283.1,
+          "prompt_ms": 453.9,
+          "talker_ms": 15456.7,
+          "decode_ms": 3880.1,
+          "rtf": 6.51,
+          "tokens": 39,
+          "peak_rss_mb": 5695.0,
+          "status": "done"
+        },
+        "metrics": {
+          "sample_rate": 24000,
+          "duration_sec": 3.04,
+          "rms_dbfs": -26.63,
+          "peak": 0.32,
+          "spectral_centroid_hz": 2846.0,
+          "median_f0_hz": 234.2
+        },
+        "audio_file": "/home/lucho/projects/luuchorocha/qwen3-tts-studio/docs/validation/audio/09_offline_base_clone.wav"
+      },
+      "custom": {
+        "name": "09_offline_custom_voice",
+        "ok": true,
+        "generation": {
+          "id": "6f749fcdfe6942b7b49c73f80855bd9d",
+          "model_id": "Qwen3-TTS-12Hz-1.7B-CustomVoice",
+          "model_label": "CustomVoice 1.7B — expressive presets (optional)",
+          "preset_speaker": "Serena",
+          "reference_id": null,
+          "emotion": "calm",
+          "delivery": "",
+          "effective_instruction": "Emotion: calm, gentle and intimate, speaking softly and closely. Speak the line in Spanish naturally, fully acting out the requested style.",
+          "text": "También funciono completamente sin conexión.",
+          "language": "Spanish",
+          "duration_sec": 2.8,
+          "total_ms": 23494.3,
+          "load_ms": 1724.3,
+          "prompt_ms": 0.0,
+          "talker_ms": 19923.7,
+          "decode_ms": 989.1,
+          "rtf": 7.47,
+          "tokens": 36,
+          "peak_rss_mb": 11503.5,
+          "status": "done"
+        },
+        "metrics": {
+          "sample_rate": 24000,
+          "duration_sec": 2.8,
+          "rms_dbfs": -22.28,
+          "peak": 0.355,
+          "spectral_centroid_hz": 3128.5,
+          "median_f0_hz": 266.7
+        },
+        "audio_file": "/home/lucho/projects/luuchorocha/qwen3-tts-studio/docs/validation/audio/09_offline_custom_voice.wav"
+      }
+    },
+    "ok": true,
+    "environment": {
+      "models_installed": {
+        "Qwen3-TTS-12Hz-0.6B-Base": true,
+        "Qwen3-TTS-12Hz-1.7B-Base": true,
+        "Qwen3-TTS-12Hz-1.7B-CustomVoice": true
+      },
+      "threads_configured": 8,
+      "cpu_count": 16,
+      "models_dir": "/home/lucho/.local/share/qwen3-tts/models"
+    }
+  },
+  "checks": [
+    {
+      "test": "REF",
+      "name": "reference clip valeria_neutral usable (non-silent, 0.5-20s)",
+      "passed": true,
+      "detail": {
+        "sample_rate": 24000,
+        "duration_sec": 5.12,
+        "rms_dbfs": -23.96,
+        "peak": 0.506,
+        "spectral_centroid_hz": 2496.6,
+        "median_f0_hz": 263.7
+      }
+    },
+    {
+      "test": "REF",
+      "name": "reference clip valeria_whisper usable (non-silent, 0.5-20s)",
+      "passed": true,
+      "detail": {
+        "sample_rate": 24000,
+        "duration_sec": 8.08,
+        "rms_dbfs": -26.25,
+        "peak": 0.382,
+        "spectral_centroid_hz": 3398.1,
+        "median_f0_hz": 186.8
+      }
+    },
+    {
+      "test": "REF",
+      "name": "reference clip valeria_fear usable (non-silent, 0.5-20s)",
+      "passed": true,
+      "detail": {
+        "sample_rate": 24000,
+        "duration_sec": 5.76,
+        "rms_dbfs": -30.26,
+        "peak": 0.198,
+        "spectral_centroid_hz": 2941.6,
+        "median_f0_hz": 258.1
+      }
+    },
+    {
+      "test": "REF",
+      "name": "reference clip valeria_shout usable (non-silent, 0.5-20s)",
+      "passed": true,
+      "detail": {
+        "sample_rate": 24000,
+        "duration_sec": 3.12,
+        "rms_dbfs": -25.71,
+        "peak": 0.457,
+        "spectral_centroid_hz": 3339.3,
+        "median_f0_hz": 333.3
+      }
+    },
+    {
+      "test": "REF",
+      "name": "reference clip mateo_neutral usable (non-silent, 0.5-20s)",
+      "passed": true,
+      "detail": {
+        "sample_rate": 24000,
+        "duration_sec": 11.84,
+        "rms_dbfs": -27.84,
+        "peak": 0.566,
+        "spectral_centroid_hz": 2015.4,
+        "median_f0_hz": 129.0
+      }
+    },
+    {
+      "test": "SETUP",
+      "name": "voice profiles + tagged variants uploaded",
+      "passed": true,
+      "detail": {
+        "valeria_refs": 4,
+        "mateo_refs": 1
+      }
+    },
+    {
+      "test": "T1",
+      "name": "Spanish generation completes with non-silent 24 kHz WAV",
+      "passed": true,
+      "detail": {
+        "sample_rate": 24000,
+        "duration_sec": 4.56,
+        "rms_dbfs": -24.9,
+        "peak": 0.336,
+        "spectral_centroid_hz": 2728.4,
+        "median_f0_hz": 244.9
+      }
+    },
+    {
+      "test": "T2",
+      "name": "cloning uses selected voice default reference on Base 0.6B",
+      "passed": true,
+      "detail": {
+        "reference_id": "2d171ef2342642ba8edb6e6d2de0acaa"
+      }
+    },
+    {
+      "test": "T3",
+      "name": "Valeria vs Mateo use different refs and differ in rough pitch (median F0)",
+      "passed": true,
+      "detail": {
+        "valeria_f0_hz": 244.9,
+        "mateo_f0_hz": 119.4,
+        "delta_hz": 125.5,
+        "mateo_centroid_hz": 1686.6,
+        "valeria_centroid_hz": 2728.4
+      }
+    },
+    {
+      "test": "T4-base-select",
+      "name": "emotion=fear auto-selects the fear-tagged reference variant (no instruction)",
+      "passed": true,
+      "detail": {
+        "selected_ref": "920ad98f29de4c89954f76e826a38c6f"
+      }
+    },
+    {
+      "test": "T4-base-neutral",
+      "name": "same text without direction uses default reference",
+      "passed": true,
+      "detail": {
+        "selected_ref": "2d171ef2342642ba8edb6e6d2de0acaa"
+      }
+    },
+    {
+      "test": "T4-base-audio",
+      "name": "fear-variant take differs from neutral in loudness/centroid (objective proxy; listen to judge emotion)",
+      "passed": true,
+      "detail": {
+        "fear": {
+          "sample_rate": 24000,
+          "duration_sec": 4.4,
+          "rms_dbfs": -31.28,
+          "peak": 0.152,
+          "spectral_centroid_hz": 3361.3,
+          "median_f0_hz": 244.9
+        },
+        "neutral": {
+          "sample_rate": 24000,
+          "duration_sec": 4.08,
+          "rms_dbfs": -25.37,
+          "peak": 0.313,
+          "spectral_centroid_hz": 3088.1,
+          "median_f0_hz": 285.7
+        }
+      }
+    },
+    {
+      "test": "T4-base-fallback",
+      "name": "unmatched emotion (happiness) falls back to default reference with empty instruction",
+      "passed": true,
+      "detail": {
+        "selected_ref": "2d171ef2342642ba8edb6e6d2de0acaa",
+        "instruction": ""
+      }
+    },
+    {
+      "test": "T4-instruct",
+      "name": "CustomVoice builds and sends a natural-language instruction",
+      "passed": true,
+      "detail": "Emotion: furious and frustrated, voice sharp with anger. Delivery: shouting loudly with full force. Speak the line in Spanish naturally, fully acting out the requested style."
+    },
+    {
+      "test": "T4-instruct-model",
+      "name": "CustomVoice 1.7B used for preset speaker",
+      "passed": true,
+      "detail": {
+        "model_id": "Qwen3-TTS-12Hz-1.7B-CustomVoice"
+      }
+    },
+    {
+      "test": "T4-instruct-effect",
+      "name": "angry+shout instruction changes delivered audio (loudness/duration delta vs neutral same text/speaker; objective proxy, listen to judge)",
+      "passed": true,
+      "detail": {
+        "neutral_rms_dbfs": -19.1,
+        "angry_rms_dbfs": -22.78,
+        "neutral_dur": 5.84,
+        "angry_dur": 5.68,
+        "neutral_f0": 222.2,
+        "angry_f0": 258.1
+      }
+    },
+    {
+      "test": "T5-select",
+      "name": "whisper picks whisper-tagged variant; shout picks shout-tagged variant",
+      "passed": true,
+      "detail": {
+        "neutral": true,
+        "whisper": true,
+        "shout": true
+      }
+    },
+    {
+      "test": "T5-audio",
+      "name": "whisper and shout reference variants produce takes acoustically different from neutral (RMS/F0/centroid proxy; listen to judge delivery)",
+      "passed": true,
+      "detail": {
+        "neutral": {
+          "rms_dbfs": -24.61,
+          "median_f0_hz": 260.9,
+          "spectral_centroid_hz": 2461.9
+        },
+        "whisper": {
+          "rms_dbfs": -27.82,
+          "median_f0_hz": 175.2,
+          "spectral_centroid_hz": 2650.3
+        },
+        "shout": {
+          "rms_dbfs": -26.94,
+          "median_f0_hz": 338.0,
+          "spectral_centroid_hz": 3172.4
+        }
+      }
+    },
+    {
+      "test": "T6-queue",
+      "name": "generate-all queues every line in order",
+      "passed": true,
+      "detail": {
+        "queued": 4
+      }
+    },
+    {
+      "test": "T6-generate",
+      "name": "all 4 Spanish dialogue lines generated with status done and non-silent audio",
+      "passed": true,
+      "detail": [
+        {
+          "pos": 1,
+          "dur": 4.32,
+          "rms": -24.42,
+          "ref": "7a1d73ee5e6c429eb10bbadf974fcdf0"
+        },
+        {
+          "pos": 2,
+          "dur": 3.12,
+          "rms": -31.68,
+          "ref": "ea1acdd77d8444d686c7d60aaf76af55"
+        },
+        {
+          "pos": 3,
+          "dur": 4.4,
+          "rms": -31.19,
+          "ref": "920ad98f29de4c89954f76e826a38c6f"
+        },
+        {
+          "pos": 4,
+          "dur": 3.92,
+          "rms": -33.58,
+          "ref": "ea1acdd77d8444d686c7d60aaf76af55"
+        }
+      ]
+    },
+    {
+      "test": "T6-refs",
+      "name": "per-line directions select expected reference variants (line 1 whisper, line 3 fear, others default)",
+      "passed": true,
+      "detail": [
+        "7a1d73ee5e6c429eb10bbadf974fcdf0",
+        "ea1acdd77d8444d686c7d60aaf76af55",
+        "920ad98f29de4c89954f76e826a38c6f",
+        "ea1acdd77d8444d686c7d60aaf76af55"
+      ]
+    },
+    {
+      "test": "T6-regen",
+      "name": "single dialogue line regenerated into a new take; old take remains in history",
+      "passed": true,
+      "detail": {
+        "new_generation": "2131045b13c9494d9387426f0ea3964c",
+        "old_generation": "8a81479d0a854d3397c553608dd51a54",
+        "duration_sec": 3.92,
+        "rms_dbfs": -29.27
+      }
+    },
+    {
+      "test": "T7-duration",
+      "name": "combined WAV duration equals sum of line durations + silence gaps",
+      "passed": true,
+      "detail": {
+        "expected": 18.36,
+        "actual": 18.36,
+        "export": 18.36,
+        "silence": 0.6
+      }
+    },
+    {
+      "test": "T7-zip",
+      "name": "ZIP contains dialogue.wav + 4 individual line WAVs + manifest.json + README.txt; manifest order and texts match",
+      "passed": true,
+      "detail": {
+        "entries": [
+          "dialogue.wav",
+          "lines/01_Valeria_9be8c7.wav",
+          "lines/02_Mateo_3a71d2.wav",
+          "lines/03_Valeria_ffe37b.wav",
+          "lines/04_Mateo_5d12df.wav",
+          "manifest.json",
+          "README.txt"
+        ],
+        "manifest_lines": 4
+      }
+    },
+    {
+      "test": "T7-audio",
+      "name": "combined audio non-silent",
+      "passed": true,
+      "detail": {
+        "sample_rate": 24000,
+        "duration_sec": 18.36,
+        "rms_dbfs": -28.61,
+        "peak": 0.459,
+        "spectral_centroid_hz": 2169.8,
+        "median_f0_hz": 167.8
+      }
+    },
+    {
+      "test": "T8",
+      "name": "voices, tagged references, project, lines, exports, history and audio survive a full server restart",
+      "passed": true,
+      "detail": {
+        "voices": 2,
+        "generations_total": 20,
+        "project_lines_done": 4,
+        "exports": 1
+      }
+    },
+    {
+      "test": "T9-netns",
+      "name": "network namespace truly blocks external network connections (control probe inside namespace)",
+      "passed": true,
+      "detail": {
+        "attempts": [
+          {
+            "host": "1.1.1.1",
+            "port": 80,
+            "reachable": false,
+            "error": "OSError"
+          },
+          {
+            "host": "8.8.8.8",
+            "port": 53,
+            "reachable": false,
+            "error": "OSError"
+          },
+          {
+            "host": "9.9.9.9",
+            "port": 443,
+            "reachable": false,
+            "error": "OSError"
+          }
+        ],
+        "dns": "blocked (gaierror)"
+      }
+    },
+    {
+      "test": "T9-base",
+      "name": "Base 0.6B voice cloning generation succeeds with no network access",
+      "passed": true,
+      "detail": {
+        "duration_sec": 3.04,
+        "rms_dbfs": -26.63,
+        "rtf": 6.51,
+        "model_id": "Qwen3-TTS-12Hz-0.6B-Base"
+      }
+    },
+    {
+      "test": "T9-custom",
+      "name": "CustomVoice 1.7B instruction generation succeeds with no network access",
+      "passed": true,
+      "detail": {
+        "duration_sec": 2.8,
+        "rms_dbfs": -22.28,
+        "rtf": 7.47,
+        "model_id": "Qwen3-TTS-12Hz-1.7B-CustomVoice",
+        "instruction": "Emotion: calm, gentle and intimate, speaking softly and closely. Speak the line in Spanish naturally, fully acting out the requested style."
+      }
+    },
+    {
+      "test": "T9",
+      "name": "app (server + worker) loads local weights and generates during a fully offline run",
+      "passed": true,
+      "detail": {
+        "wrapper": "bwrap --unshare-net",
+        "offline_probe": "offline_probe.json"
+      }
+    }
+  ],
+  "finished_at": "2026-12-17T17:49:28+00:00"
+}
