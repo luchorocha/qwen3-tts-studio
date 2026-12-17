@@ -3,7 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Qwen3-TTS Studio • Local voice cloning and dialogue</title>
+<meta name="color-scheme" content="light dark">
+    <script src="assets/theme.js"></script>
+    <title>Qwen3-TTS Studio • Local voice cloning and dialogue</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect fill='%23643fe1' width='40' height='40' rx='11'/%3E%3Cpath stroke='white' stroke-width='3' d='M8 16v8m6-13v18m6-22v26m6-20v14m6-11v8'/%3E%3C/svg%3E">
 <meta name="description" content="Listen to CPU-generated samples and install Qwen3-TTS Studio to clone voices, direct speech and export dialogue on Linux.">
 <link rel="stylesheet" href="style.css">
@@ -13,6 +15,11 @@
 <header>
   <a class="brand" href="#"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>Qwen3-TTS Studio</a>
   <nav><a href="#walkthrough">App tour</a><a href="#install">Install</a><a href="#api">API</a><a href="https://github.com/luuchorocha/qwen3-tts-studio">GitHub ↗</a></nav>
+  <select id="theme-picker" aria-label="Color theme" title="Auto follows your system theme">
+  <option value="auto">Auto</option>
+  <option value="light">Light</option>
+  <option value="dark">Dark</option>
+</select>
 </header>
 <main>
 <section class="hero">

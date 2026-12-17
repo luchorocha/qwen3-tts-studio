@@ -23,28 +23,26 @@
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
 }
 
-@media (prefers-color-scheme: light) {
-  :root {
-    color-scheme: light;
-    --logo-ink: white;
-    --glow: #e0e7ff;
-    --bg: #f4f6fb;
-    --bg-2: #eef2fa;
-    --panel: white;
-    --panel-2: #f8faff;
-    --surface: #f0f4fa;
-    --border: #b6c3d9;
-    --border-soft: #d6deec;
-    --text: #17213a;
-    --secondary: #354462;
-    --muted: #52617d;
-    --accent: #3947bc;
-    --info: #303e9b;
-    --ok: #086244;
-    --warn: #804600;
-    --bad: #a31b32;
-    --cyan: #006077;
-  }
+:root[data-theme="light"] {
+  color-scheme: light;
+  --logo-ink: white;
+  --glow: #e0e7ff;
+  --bg: #f4f6fb;
+  --bg-2: #eef2fa;
+  --panel: white;
+  --panel-2: #f8faff;
+  --surface: #f0f4fa;
+  --border: #b6c3d9;
+  --border-soft: #d6deec;
+  --text: #17213a;
+  --secondary: #354462;
+  --muted: #52617d;
+  --accent: #3947bc;
+  --info: #303e9b;
+  --ok: #086244;
+  --warn: #804600;
+  --bad: #a31b32;
+  --cyan: #006077;
 }
 
 .reference-audio { padding: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow-wrap: anywhere; }
@@ -130,7 +128,10 @@ p { margin: 0 0 8px; }
   font-size: 12.5px;
 }
 .worker-state { display: flex; align-items: center; gap: 8px; color: var(--muted); }
-.topbar-hint { color: var(--muted); }
+.topbar-hint { color: var(--muted); margin-left: auto; }
+.topbar { gap: 12px; flex-wrap: wrap; }
+#theme-picker { width: auto; padding: 5px 8px; cursor: pointer; }
+@media (max-width: 800px) { .topbar-hint { display: none; } }
 .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
 .dot-ok { background: var(--ok); box-shadow: 0 0 8px rgba(52, 211, 153, 0.7); }
 .dot-bad { background: var(--bad); }

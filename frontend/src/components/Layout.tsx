@@ -87,6 +87,11 @@ export default function Layout() {
             )}
           </div>
           <div className="topbar-hint">CPU inference · one job at a time</div>
+          <select defaultValue={document.documentElement.dataset.themeMode} id="theme-picker" aria-label="Color theme" title="Auto follows your system theme">
+            <option value="auto">Auto</option>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+          </select>
         </header>
         <main className="content">
           <Outlet />

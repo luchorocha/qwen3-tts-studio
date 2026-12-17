@@ -80,7 +80,7 @@ The API has no authentication. Keep it on localhost unless you provide access co
 
 ## Features
 
-The interface follows your system light or dark theme and updates when the preference changes.
+The theme menu in the header defaults to **Auto**, which follows your browser’s system color preference as it changes. Choose **Light** or **Dark** to save an override in this browser.
 
 ### Studio (single line)
 - Choose **Cloned voice (Base)** or **Preset speaker + instructions (CustomVoice 1.7B)**.
