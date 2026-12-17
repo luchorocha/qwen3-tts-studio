@@ -64,3 +64,22 @@ nav{width:100%}
 .command{align-items:start;flex-direction:column}
 footer{font-size:12px}
 }
+.tour{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:32px;margin-top:32px}
+.tour img{display:block;width:100%;height:auto;border:1px solid var(--rule);border-radius:12px}
+.tour a{display:block;border-radius:12px;cursor:zoom-in}
+.tour h3{font-size:21px;margin:18px 0 0}
+.tour p{margin-top:8px}
+@media(max-width:540px){nav{gap:12px;flex-wrap:wrap}}
+.install-layout{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:start;margin-top:30px}
+.install-steps{grid-area:1/1}
+.install-steps h3:first-child,.first-run h3{margin-top:0}
+.first-run{grid-column:2;background:var(--surface);border:1px solid var(--rule);border-radius:16px;padding:24px}
+.first-run h3{font-size:21px}
+.first-run ul{padding-left:20px;margin:0}
+.first-run li{margin-top:14px;color:var(--sub)}
+.first-run li::marker{color:var(--purple)}
+.first-run strong{display:block;color:var(--ink)}
+@media(max-width:880px){
+.install-layout{grid-template-columns:minmax(0,1fr)}
+.first-run,.install-steps{grid-area:auto}
+}

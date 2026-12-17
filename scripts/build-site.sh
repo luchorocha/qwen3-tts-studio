@@ -1,7 +1,8 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
-mkdir -p _site/audio
+mkdir -p _site/audio _site/screenshots
+cp site/screenshots/*.webp _site/screenshots/
 cp site/index.html site/style.css site/player.js openapi.json _site/
 cp docs/validation/audio/05_delivery_*.wav docs/validation/audio/dialogue/dialogue_combined.wav _site/audio/
 python3 - <<'PY'

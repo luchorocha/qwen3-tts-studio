@@ -12,7 +12,7 @@
 <body>
 <header>
   <a class="brand" href="#"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>Qwen3-TTS Studio</a>
-  <nav><a href="#install">Install</a><a href="#api">API</a><a href="https://github.com/luuchorocha/qwen3-tts-studio">GitHub ↗</a></nav>
+  <nav><a href="#walkthrough">App tour</a><a href="#install">Install</a><a href="#api">API</a><a href="https://github.com/luuchorocha/qwen3-tts-studio">GitHub ↗</a></nav>
 </header>
 <main>
 <section class="hero">
@@ -40,6 +40,23 @@
     <p id="note" role="status">Spanish samples generated locally with synthetic voice references.</p>
   </div>
 </section>
+<section id="walkthrough">
+  <small>Inside the app</small>
+  <h2>Clone your own voice</h2>
+  <p>Once the studio is installed, one recording is enough to get started. You can reuse the same voice for every new line. Your recordings and generated speech stay on your computer.</p>
+  <div class="tour">
+    <article>
+      <a href="screenshots/voice-profile.webp"><img src="screenshots/voice-profile.webp" width="1280" height="900" loading="lazy" alt="Open the full-size Voices screen showing microphone recording, file upload and transcript fields"></a>
+      <h3>1. Save a sample of your voice</h3>
+      <p>In <strong>Voices</strong>, choose <strong>New voice</strong> and give it a name. Record 3–15 seconds of clear speech with your microphone or upload a clip. Type the exact words you spoke for a closer match, then select <strong>Create voice</strong>.</p>
+    </article>
+    <article>
+      <a href="screenshots/studio.webp"><img src="screenshots/studio.webp" width="1280" height="900" loading="lazy" alt="Open the full-size Studio screen showing voice selection, a text field and the generation panel"></a>
+      <h3>2. Give your voice a new line</h3>
+      <p>In <strong>Studio</strong>, choose your profile under <strong>Cloned voice</strong>. Type what you want to hear and select <strong>Generate speech</strong>. Play the result, download the WAV, or find it again in <strong>History</strong>.</p>
+    </article>
+  </div>
+</section>
 <section class="features">
   <article><small>01 / Voices</small><h2>Start with a sample</h2><p>Record or upload 3–15 seconds of clear speech. Tag alternate takes so the Base model can select a whisper or a shout.</p></article>
   <article><small>02 / Direction</small><h2>Shape the delivery</h2><p>Choose from nine preset speakers with the optional CustomVoice model. Give natural-language directions for tone and emotion.</p></article>
@@ -48,12 +65,24 @@
 <section id="install">
   <small>Quick start / Linux x86_64</small>
   <h2>Set up your studio</h2>
-  <p>Install curl, Git, Bash, FFmpeg, Node.js 20+ with npm, and uv or Python 3.12. We recommend 16 GB RAM for the default model. Its weights take about 2.5 GB.</p>
+  <div class="install-layout">
+  <aside class="first-run" aria-labelledby="checklist-title">
+    <h3 id="checklist-title">First-run checklist</h3>
+    <ul>
+      <li><strong>Computer</strong>Linux x86_64 with a CPU. We recommend 16 GB of RAM for the default cloning model.</li>
+      <li><strong>Tools</strong>Install curl, Git, Bash, FFmpeg, Node.js 20+ with npm, and either uv or Python 3.12.</li>
+      <li><strong>Download and disk space</strong>Setup needs internet for dependencies and the default model (about 2.5 GB). Allow extra space for the app and recordings, or plan for about 15 GB free if installing all models. Once installed, the studio runs offline.</li>
+      <li><strong>Time for a line</strong>In our CPU test, the default model generated 4.6 seconds of cloned speech in 31 seconds on a Ryzen 7 7730U using eight threads. <a href="https://github.com/luuchorocha/qwen3-tts-studio/blob/main/docs/VALIDATION.md">See measured timings ↗</a></li>
+    </ul>
+  </aside>
+  <div class="install-steps">
   <h3>1. Install as your regular user</h3>
   <div class="command"><code>curl -fsSL https://raw.githubusercontent.com/luuchorocha/qwen3-tts-studio/main/install.sh | sh</code><button>Copy</button></div>
   <h3>2. Start the local server</h3>
   <div class="command"><code>~/.local/share/qwen3-tts-studio/start.sh</code><button>Copy</button></div>
   <p>Open <a href="http://localhost:8000">localhost:8000 ↗</a> on the same machine.</p>
+  </div>
+  </div>
 </section>
 <section id="api">
   <div><small>For developers</small><h2>Local HTTP API</h2><p>Upload references, queue speech jobs and download audio from your own scripts. The server has no authentication. Keep it on localhost.</p></div>
