@@ -19,8 +19,24 @@ on CPU and serves its UI at **http://localhost:8000**.
 
 ## Quick start
 
-Requirements: Linux x86_64, FFmpeg, Node.js 20+ / npm, `uv` (or Python 3.12), ~15 GB free disk for all
+Requirements: Linux x86_64, curl, Git, Bash, FFmpeg, Node.js 20+ / npm, `uv` (or Python 3.12), ~15 GB free disk for all
 models (~2.5 GB for the default model only), 16 GB RAM recommended for 0.6B (24+ GB for 1.7B models).
+
+Run as your normal user:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/luuchorocha/qwen3-tts-studio/main/install.sh | sh
+```
+
+This clones the project into `~/.local/share/qwen3-tts-studio`, installs dependencies, builds the UI
+and downloads the default model. Start it with `~/.local/share/qwen3-tts-studio/start.sh` and open
+[localhost:8000](http://localhost:8000).
+
+To defer the model download, replace `| sh` with `| sh -s -- --skip-models`. To choose a different
+location, use `| QWEN_TTS_INSTALL_DIR="$HOME/studio" sh`. Rerunning setup reuses the checkout
+without pulling updates.
+
+### Install from an existing checkout
 
 ```bash
 cd qwen3-tts-studio
