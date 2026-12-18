@@ -9,6 +9,16 @@ interface Health {
   scheduler_active: boolean;
 }
 
+const NAV_ITEMS = [
+  { to: "/", label: "Studio", icon: "◉", end: true },
+  { to: "/voices", label: "Voices", icon: "◍" },
+  { to: "/dialogues", label: "Dialogues", icon: "◈" },
+  { to: "/history", label: "History", icon: "◷" },
+  { to: "/system", label: "System", icon: "⚙" },
+];
+
+const navClass = ({ isActive }: { isActive: boolean }) => (isActive ? "active" : "");
+
 export default function Layout() {
   const [health, setHealth] = useState<Health | null>(null);
   const [online, setOnline] = useState(true);
@@ -44,24 +54,14 @@ export default function Layout() {
             <div className="brand-sub">Local voice cloning</div>
           </div>
         </div>
-        <nav className="nav">
-          <NavLink to="/" end className={({ isActive }) => (isActive ? "active" : "")}>
-            <span className="nav-ico">◉</span> Studio
-          </NavLink>
-          <NavLink to="/voices" className={({ isActive }) => (isActive ? "active" : "")}>
-            <span className="nav-ico">◍</span> Voices
-          </NavLink>
-          <NavLink to="/dialogues" className={({ isActive }) => (isActive ? "active" : "")}>
-            <span className="nav-ico">◈</span> Dialogues
-          </NavLink>
-          <NavLink to="/history" className={({ isActive }) => (isActive ? "active" : "")}>
-            <span className="nav-ico">◷</span> History
-          </NavLink>
-          <NavLink to="/system" className={({ isActive }) => (isActive ? "active" : "")}>
-            <span className="nav-ico">⚙</span> System
-          </NavLink>
+        <nav className="nav" aria-label="Main navigation">
+          {NAV_ITEMS.map((item) => (
+            <NavLink key={item.to} to={item.to} end={item.end} className={navClass}>
+              <span className="nav-ico" aria-hidden="true">{item.icon}</span> {item.label}
+            </NavLink>
+          ))}
           <a href="/docs" target="_blank" rel="noopener noreferrer">
-            <span className="nav-ico">↗</span> API docs
+            <span className="nav-ico" aria-hidden="true">↗</span> API docs
           </a>
         </nav>
         <div className="sidebar-foot">
@@ -71,6 +71,9 @@ export default function Layout() {
       </aside>
       <div className="main-col">
         <header className="topbar">
+          <div className="topbar-brand" aria-hidden="true">
+            <span className="brand-mark brand-mark-sm">Q3</span>
+          </div>
           <div className="worker-state">
             <span className={`dot ${online && health?.worker_alive ? "dot-ok" : "dot-bad"}`} />
             {!online ? (
@@ -96,6 +99,18 @@ export default function Layout() {
         <main className="content">
           <Outlet />
         </main>
+        <nav className="mobile-nav" aria-label="Main navigation">
+          {NAV_ITEMS.map((item) => (
+            <NavLink key={item.to} to={item.to} end={item.end} className={({ isActive }) => `mnav-item${isActive ? " active" : ""}`}>
+              <span className="mnav-ico" aria-hidden="true">{item.icon}</span>
+              <span className="mnav-label">{item.label}</span>
+            </NavLink>
+          ))}
+          <a className="mnav-item" href="/docs" target="_blank" rel="noopener noreferrer">
+            <span className="mnav-ico" aria-hidden="true">↗</span>
+            <span className="mnav-label">Docs</span>
+          </a>
+        </nav>
       </div>
     </div>
   );
