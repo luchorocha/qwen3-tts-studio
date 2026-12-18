@@ -2,7 +2,7 @@
 # Keep all work inside the function so a truncated download cannot run it.
 main() {
     set -eu
-    repo=https://github.com/luuchorocha/qwen3-tts-studio.git
+    repo=https://github.com/luchorocha/qwen3-tts-studio.git
     dest=${QWEN_TTS_INSTALL_DIR:-"$HOME/.local/share/qwen3-tts-studio"}
 
     for arg in "$@"; do

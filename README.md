@@ -25,7 +25,7 @@ models (~2.5 GB for the default model only), 16 GB RAM recommended for 0.6B (24+
 Run as your normal user:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/luuchorocha/qwen3-tts-studio/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/luchorocha/qwen3-tts-studio/main/install.sh | sh
 ```
 
 This clones the project into `~/.local/share/qwen3-tts-studio`, installs dependencies, builds the UI
@@ -224,4 +224,4 @@ validation clips into `_site/` and derives waveform peaks from the WAV data.
 To publish later, include the site, build script, workflow, `docs/API.md` and
 `openapi.json` on the default branch. Choose **GitHub Actions** under **Settings → Pages**
 and run **Actions → Publish studio site → Run workflow**. Deployment is manual.
-The default project URL is `https://luuchorocha.github.io/qwen3-tts-studio/`.
+The default project URL is `https://luchorocha.github.io/qwen3-tts-studio/`.

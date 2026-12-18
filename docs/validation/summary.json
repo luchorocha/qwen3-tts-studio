@@ -941,7 +941,7 @@
           "spectral_centroid_hz": 2846.0,
           "median_f0_hz": 234.2
         },
-        "audio_file": "/home/lucho/projects/luuchorocha/qwen3-tts-studio/docs/validation/audio/09_offline_base_clone.wav"
+        "audio_file": "/home/lucho/projects/luchorocha/qwen3-tts-studio/docs/validation/audio/09_offline_base_clone.wav"
       },
       "custom": {
         "name": "09_offline_custom_voice",
@@ -976,7 +976,7 @@
           "spectral_centroid_hz": 3128.5,
           "median_f0_hz": 266.7
         },
-        "audio_file": "/home/lucho/projects/luuchorocha/qwen3-tts-studio/docs/validation/audio/09_offline_custom_voice.wav"
+        "audio_file": "/home/lucho/projects/luchorocha/qwen3-tts-studio/docs/validation/audio/09_offline_custom_voice.wav"
       }
     },
     "ok": true,
