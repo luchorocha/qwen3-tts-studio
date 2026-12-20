@@ -4,8 +4,14 @@ from __future__ import annotations
 import json
 
 from . import db, runtime
-from .config import CUSTOM_VOICE_MODEL, DEFAULT_BASE_MODEL, MODEL_REGISTRY, model_installed
+from .config import (
+    CUSTOM_VOICE_MODEL,
+    MODEL_REGISTRY,
+    engine_package_available,
+    model_installed,
+)
 from .directions import build_instruction
+from .settings import get_default_base_model
 from .validation import (
     ValidationError,
     canonical_language,
@@ -23,6 +29,13 @@ def ensure_installed(model_id: str) -> None:
         raise ValidationError(
             f"Model {model_id} is not installed. Run: scripts/download_models.py --models {model_id}"
             f" (or --all-models). Expected at {meta['dir_name']}."
+        )
+    if not engine_package_available(model_id):
+        backend = MODEL_REGISTRY[model_id].get("backend", "qwen3_tts")
+        hint = "scripts/install.sh --voxcpm" if backend == "voxcpm" else "scripts/install.sh"
+        raise ValidationError(
+            f"Model {model_id} needs the '{backend}' engine package, which is not installed in this "
+            f"Python environment. Run: {hint} and restart the app."
         )
 
 
@@ -76,7 +89,7 @@ def enqueue_generation(
         voice = db.get_voice(voice_id)
         if not voice:
             raise ValidationError("Selected voice profile no longer exists")
-        model = resolve_model(model_id or DEFAULT_BASE_MODEL, "base")
+        model = resolve_model(model_id or get_default_base_model(), "base")
         ensure_installed(model)
         refs = voice.get("references") or []
         if not refs:
@@ -116,7 +129,7 @@ def enqueue_line(project: dict, line: dict, kind: str = "line") -> dict:
     raw_params = json.loads(line.get("params_json") or "{}")
     seed = raw_params.get("seed")
     if char.get("voice_id"):
-        model = project.get("base_model_id") or DEFAULT_BASE_MODEL
+        model = project.get("base_model_id") or get_default_base_model()
         return enqueue_generation(
             voice_id=char["voice_id"],
             model_id=model,

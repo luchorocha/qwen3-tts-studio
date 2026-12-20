@@ -2,6 +2,7 @@
 # One-time (re-runnable) installer for Qwen3-TTS Studio.
 #
 # - Creates an isolated project-local .venv (Python 3.12) and installs pinned deps
+# - Installs the optional VoxCPM2 engine package (skip with --no-voxcpm)
 # - Installs the frontend dependencies with npm and builds the static UI
 # - Downloads the default Qwen3-TTS Base model (unless --skip-models)
 # - Never modifies system Python, system packages, or GPU drivers.
@@ -12,12 +13,17 @@ cd "$ROOT"
 
 SKIP_MODELS=0
 ALL_MODELS=0
+NO_VOXCPM=0
 for arg in "$@"; do
   case "$arg" in
     --skip-models) SKIP_MODELS=1 ;;
     --all-models) ALL_MODELS=1 ;;
+    --voxcpm) NO_VOXCPM=0 ;;
+    --no-voxcpm) NO_VOXCPM=1 ;;
     -h|--help)
-      echo "Usage: scripts/install.sh [--skip-models] [--all-models]"
+      echo "Usage: scripts/install.sh [--skip-models] [--all-models] [--no-voxcpm]"
+      echo "  --voxcpm      Install the optional VoxCPM2 engine package (default)"
+      echo "  --no-voxcpm   Skip the optional VoxCPM2 engine package"
       exit 0
       ;;
     *) echo "Unknown argument: $arg" >&2; exit 2 ;;
@@ -75,6 +81,19 @@ import torch, qwen_tts, fastapi, transformers, soundfile
 print(f"    torch {torch.__version__} (cuda available: {torch.cuda.is_available()})")
 print(f"    transformers {transformers.__version__} / qwen-tts {qwen_tts.__version__ if hasattr(qwen_tts, '__version__') else '0.1.1'}")
 PYCHECK
+
+# ------------------------------------------------- optional second engine
+if [ "$NO_VOXCPM" -eq 1 ]; then
+  echo "==> Skipping optional VoxCPM2 engine package (--no-voxcpm)"
+else
+  echo "==> Installing optional VoxCPM2 engine (voxcpm 2.0.3, --no-deps: the heavy extras are not needed)"
+  if command -v uv >/dev/null 2>&1; then
+    uv pip install --python "$PY" --no-deps voxcpm==2.0.3
+  else
+    "$PY" -m pip install --no-deps voxcpm==2.0.3
+  fi
+  "$PY" -c "from voxcpm import VoxCPM; print('    voxcpm engine importable:', VoxCPM.__name__)"
+fi
 
 # --------------------------------------------------------------------- frontend
 echo "==> Installing frontend dependencies and building UI"

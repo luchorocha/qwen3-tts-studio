@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { apiDelete, apiGet, apiPost, errorMessage } from "../api";
-import { EmptyState, formatDate, Notice, Spinner } from "../components/Common";
+import { EmptyState, formatDate, Notice, Spinner, useConfirm } from "../components/Common";
 import type { Options, ProjectDetail, ProjectSummary } from "../types";
 
 export default function Dialogues() {
@@ -16,6 +16,7 @@ export default function Dialogues() {
   const [silence, setSilence] = useState(0.6);
   const [busy, setBusy] = useState(false);
   const navigate = useNavigate();
+  const confirm = useConfirm();
 
   const refresh = async () => {
     try {
@@ -61,7 +62,14 @@ export default function Dialogues() {
   };
 
   const remove = async (p: ProjectSummary) => {
-    if (!window.confirm(`Delete dialogue "${p.title}"? Its lines and exports are removed (individual generation history is kept).`)) return;
+    const ok = await confirm({
+      title: `Delete "${p.title}"?`,
+      message:
+        "Its lines and exports are removed (individual generation history is kept).",
+      confirmLabel: "Delete",
+      danger: true,
+    });
+    if (!ok) return;
     try {
       await apiDelete(`/api/projects/${p.id}`);
       await refresh();

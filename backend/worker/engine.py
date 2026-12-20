@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import gc
 import hashlib
+import sys
 import time
 from collections import OrderedDict
 from contextlib import contextmanager
@@ -54,6 +55,7 @@ class Engine:
         self.sf = None
         self.model = None
         self.model_id: str | None = None
+        self.backend: str | None = None  # backend of the loaded model
         self.device = "cpu"
         self.dtype_name = "float32"
         self.load_ms = 0.0
@@ -104,6 +106,7 @@ class Engine:
     def status(self) -> dict[str, Any]:
         info = {
             "loaded_model": self.model_id,
+            "backend": self.backend,
             "device": self.device,
             "dtype": self.dtype_name,
             "threads": self.threads,
@@ -135,6 +138,7 @@ class Engine:
         if self.model is not None:
             self.model = None
             self.model_id = None
+            self.backend = None
             self.prompt_cache.clear()
             if self.runtime_ready:
                 gc.collect()
@@ -161,6 +165,7 @@ class Engine:
                 "model_id": model_id,
                 "already_loaded": True,
                 "load_ms": 0.0,
+                "backend": self.backend,
                 "device": self.device,
                 "dtype": self.dtype_name,
                 "peak_rss_mb": peak_rss_mb(),
@@ -182,6 +187,9 @@ class Engine:
             self.unload_model()
         if not self.device or self.device == "cpu":
             self.device, self.dtype_name = self._resolve_device()
+        backend = meta.get("backend", "qwen3_tts")
+        if backend == "voxcpm":
+            return self._load_voxcpm(model_id, model_path)
         dtype = torch.bfloat16 if self.dtype_name == "bfloat16" else torch.float32
         from qwen_tts import Qwen3TTSModel
 
@@ -195,6 +203,66 @@ class Engine:
         self.load_ms = (time.perf_counter() - t0) * 1000.0
         self.model = model
         self.model_id = model_id
+        self.backend = "qwen3_tts"
+        self.prompt_cache.clear()
+        gc.collect()
+        return {
+            "model_id": model_id,
+            "already_loaded": False,
+            "load_ms": round(self.load_ms, 1),
+            "backend": "qwen3_tts",
+            "device": self.device,
+            "dtype": self.dtype_name,
+            "peak_rss_mb": peak_rss_mb(),
+            "rss_mb": current_rss_mb(),
+            "torch_version": self.torch.__version__ if self.torch is not None else None,
+        }
+
+    # ------------------------------------------------------- voxcpm backend
+    @staticmethod
+    def _set_voxcpm_dtype(model_path: Path, dtype: str) -> None:
+        """Force the VoxCPM2 config dtype for the runtime device (idempotent).
+
+        The checkpoint ships as bfloat16, which this CPU only emulates (slow
+        and numerically shaky). CPU runs rewrite config.json to float32 once;
+        GPU runs restore bfloat16 so VRAM stays inside budget.
+        """
+        import json
+
+        cfg_path = model_path / "config.json"
+        try:
+            cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+        except Exception:  # noqa: BLE001 - let from_pretrained report the real error
+            return
+        if str(cfg.get("dtype", "")).lower() == dtype:
+            return
+        cfg["dtype"] = dtype
+        if dtype == "float32":
+            cfg["device"] = "cpu"
+        try:
+            cfg_path.write_text(json.dumps(cfg, indent=2, ensure_ascii=False), encoding="utf-8")
+        except OSError as exc:  # read-only model dir: keep the shipped dtype
+            print(f"[engine] could not set VoxCPM2 dtype in {cfg_path}: {exc}", file=sys.stderr)
+
+    def _load_voxcpm(self, model_id: str, model_path: Path) -> dict[str, Any]:
+        from voxcpm import VoxCPM
+
+        use_cuda = self.device.startswith("cuda")
+        self._set_voxcpm_dtype(model_path, "bfloat16" if use_cuda else "float32")
+        t0 = time.perf_counter()
+        model = VoxCPM.from_pretrained(
+            str(model_path),
+            load_denoiser=False,
+            # torch.compile optimization is CUDA-only; always run the plain path.
+            optimize=False,
+            local_files_only=True,
+            device=self._device_arg(),
+        )
+        self.load_ms = (time.perf_counter() - t0) * 1000.0
+        self.model = model
+        self.model_id = model_id
+        self.backend = "voxcpm"
+        self.dtype_name = "bfloat16" if use_cuda else "float32"
         self.prompt_cache.clear()
         gc.collect()
         return {
@@ -206,6 +274,135 @@ class Engine:
             "peak_rss_mb": peak_rss_mb(),
             "rss_mb": current_rss_mb(),
             "torch_version": self.torch.__version__ if self.torch is not None else None,
+            "backend": "voxcpm",
+        }
+
+    @staticmethod
+    def _voxcpm_style_prefix(payload: dict) -> str:
+        """Build the `(style)` prefix VoxCPM2 uses for emotion/delivery control."""
+        emotion = (payload.get("emotion") or "").strip()
+        delivery = (payload.get("delivery") or "").strip()
+        if not emotion and not delivery:
+            return ""
+        from app.directions import describe_delivery, describe_emotion
+
+        parts = [p for p in (describe_emotion(emotion), describe_delivery(delivery)) if p]
+        style = ", ".join(parts).strip()
+        return style[:200]
+
+    def _voxcpm_progress(self, emit: Emit, text: str):
+        """Coarse progress while VoxCPM2 blocks inside generate().
+
+        VoxCPM2 exposes no token-level hook, so we ramp progress smoothly
+        toward an estimate derived from text length and the measured CPU RTF.
+        """
+        import threading
+
+        estimate = max(10.0, 0.85 * len(text))
+        stop = threading.Event()
+
+        def tick() -> None:
+            started = time.perf_counter()
+            while not stop.wait(1.0):
+                elapsed = time.perf_counter() - started
+                frac = 1.0 - pow(2.718281828, -elapsed / estimate)
+                emit({
+                    "stage": "generating",
+                    "progress": round(min(0.92, 0.10 + 0.82 * frac), 4),
+                    "tokens": 0,
+                })
+
+        thread = threading.Thread(target=tick, name="voxcpm-progress", daemon=True)
+        thread.start()
+        return stop
+
+    def _generate_voxcpm(self, payload: dict, emit: Emit) -> dict:
+        import numpy as np
+
+        start = time.perf_counter()
+        model_id = payload["model_id"]
+        emit({"stage": "loading_model" if self.model_id != model_id else "preparing", "progress": 0.02, "tokens": 0})
+        load_info = self.load_model(model_id)
+        load_ms = 0.0 if load_info.get("already_loaded") else load_info.get("load_ms", 0.0)
+        model = self.model
+        torch = self.torch
+        assert model is not None and torch is not None
+
+        ref_path = Path(payload["ref_path"])
+        if not ref_path.is_file():
+            raise FileNotFoundError(f"Reference audio not found: {ref_path}")
+        ref_text = (payload.get("ref_text") or "").strip()
+
+        emit({"stage": "preparing_voice", "progress": 0.06, "tokens": 0})
+        params = payload.get("params") or {}
+        seed = payload.get("seed")
+        if seed is None:
+            seed = params.get("seed")
+        if seed is not None:
+            torch.manual_seed(int(seed))
+            np.random.seed(int(seed) % (2**32))
+
+        style = self._voxcpm_style_prefix(payload)
+        text = payload["text"]
+        if style:
+            text = f"({style}){text}"
+
+        # Ultimate cloning (reference + transcript) when we have the reference
+        # transcript; otherwise reference-only isolation.
+        kwargs: dict[str, Any] = {
+            "reference_wav_path": str(ref_path),
+            "cfg_value": float(params.get("cfg_value", 2.0)),
+            "inference_timesteps": int(params.get("inference_timesteps", 10)),
+            "retry_badcase": False,
+        }
+        if ref_text:
+            kwargs["prompt_wav_path"] = str(ref_path)
+            kwargs["prompt_text"] = ref_text
+            clone_mode = "ultimate"
+        else:
+            clone_mode = "reference_only"
+
+        emit({"stage": "generating", "progress": 0.10, "tokens": 0})
+        stop = self._voxcpm_progress(emit, text)
+        t_gen = time.perf_counter()
+        try:
+            wav = model.generate(text=text, **kwargs)
+        finally:
+            stop.set()
+        gen_ms = (time.perf_counter() - t_gen) * 1000.0
+
+        if hasattr(wav, "detach"):
+            wav = wav.detach().cpu().numpy()
+        wav = np.asarray(wav, dtype=np.float32).reshape(-1)
+        sr = int(model.tts_model.sample_rate)
+        emit({"stage": "decoding", "progress": 0.96, "tokens": 0})
+
+        out_path = Path(payload["output_path"])
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        self.sf.write(str(out_path), wav, sr, subtype="PCM_16")
+        duration = float(len(wav) / sr)
+        total_ms = (time.perf_counter() - start) * 1000.0
+        return {
+            "audio_path": str(out_path),
+            "sample_rate": sr,
+            "duration_sec": round(duration, 3),
+            "tokens": 0,
+            "load_ms": round(load_ms, 1),
+            "prompt_ms": 0.0,
+            "talker_ms": round(gen_ms, 1),
+            "decode_ms": 0.0,
+            "total_ms": round(total_ms, 1),
+            "generation_ms": round(gen_ms, 1),
+            "rtf": round((gen_ms / 1000.0) / duration, 2) if duration > 0 else None,
+            "peak_rss_mb": peak_rss_mb(),
+            "rss_mb": current_rss_mb(),
+            "prompt_cache_hit": False,
+            "model_id": self.model_id,
+            "backend": "voxcpm",
+            "clone_mode": clone_mode,
+            "style_prefix": style or None,
+            "device": self.device,
+            "threads": self.threads,
         }
 
     # --------------------------------------------------------------- prompt cache
@@ -307,11 +504,15 @@ class Engine:
             "rss_mb": current_rss_mb(),
             "prompt_cache_hit": cache_hit,
             "model_id": self.model_id,
+            "backend": self.backend,
             "device": self.device,
             "threads": self.threads,
         }
 
     def generate_clone(self, payload: dict, emit: Emit) -> dict:
+        meta = MODEL_REGISTRY.get(payload.get("model_id", "")) or {}
+        if meta.get("backend") == "voxcpm":
+            return self._generate_voxcpm(payload, emit)
         start = time.perf_counter()
         model_id = payload["model_id"]
         emit({"stage": "loading_model" if self.model_id != model_id else "preparing", "progress": 0.02, "tokens": 0})
@@ -352,6 +553,12 @@ class Engine:
         return self._finish(payload, wavs[0], int(sr), timing, prompt_ms, load_ms, start, cache_hit)
 
     def generate_custom(self, payload: dict, emit: Emit) -> dict:
+        meta = MODEL_REGISTRY.get(payload.get("model_id", "")) or {}
+        if meta.get("backend", "qwen3_tts") != "qwen3_tts":
+            raise ValueError(
+                f"Model {payload.get('model_id')} does not support preset-speaker generation "
+                "(only Qwen3-TTS CustomVoice does)."
+            )
         start = time.perf_counter()
         model_id = payload["model_id"]
         emit({"stage": "loading_model" if self.model_id != model_id else "preparing", "progress": 0.02, "tokens": 0})

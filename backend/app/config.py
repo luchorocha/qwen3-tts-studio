@@ -45,6 +45,7 @@ MODEL_REGISTRY: dict[str, dict] = {
         "repo_id": "Qwen/Qwen3-TTS-12Hz-0.6B-Base",
         "dir_name": "Qwen3-TTS-12Hz-0.6B-Base",
         "kind": "base",
+        "backend": "qwen3_tts",
         "size": "0.6B",
         "supports_clone": True,
         "supports_instruct": False,
@@ -59,6 +60,7 @@ MODEL_REGISTRY: dict[str, dict] = {
         "repo_id": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
         "dir_name": "Qwen3-TTS-12Hz-1.7B-Base",
         "kind": "base",
+        "backend": "qwen3_tts",
         "size": "1.7B",
         "supports_clone": True,
         "supports_instruct": False,
@@ -73,6 +75,7 @@ MODEL_REGISTRY: dict[str, dict] = {
         "repo_id": "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice",
         "dir_name": "Qwen3-TTS-12Hz-1.7B-CustomVoice",
         "kind": "custom_voice",
+        "backend": "qwen3_tts",
         "size": "1.7B",
         "supports_clone": False,
         "supports_instruct": True,
@@ -82,6 +85,29 @@ MODEL_REGISTRY: dict[str, dict] = {
         "approx_rtf": 11.0,
         "label": "CustomVoice 1.7B — expressive presets (optional)",
         "description": "9 preset speakers with real natural-language emotion/delivery instructions. Does not clone voices.",
+    },
+    # Optional second engine (not Qwen). Apache-2.0, 48 kHz output, reference
+    # cloning plus natural-language style prefix control. Marked experimental
+    # because CPU speed has not matched Qwen3-TTS on this laptop.
+    "VoxCPM2": {
+        "repo_id": "openbmb/VoxCPM2",
+        "dir_name": "VoxCPM2",
+        "kind": "base",
+        "backend": "voxcpm",
+        "size": "2.29B",
+        "supports_clone": True,
+        "supports_instruct": False,
+        "experimental": True,
+        "default": False,
+        "approx_download_mb": 4700,
+        "approx_ram_gb": 15.2,
+        "approx_rtf": 10.0,  # measured 8.3-12.7x on this CPU (text/seed dependent)
+        "label": "VoxCPM2 2.29B — optional clone engine (experimental)",
+        "description": (
+            "Non-Qwen optional engine: 48 kHz cloning from a reference clip (plus its transcript when available), "
+            "with natural-language style prefixes for emotion/delivery. Larger than Qwen3-TTS: ~15 GB peak RAM "
+            "and roughly 8-14x real time on CPU."
+        ),
     },
 }
 
@@ -149,6 +175,25 @@ def model_dir(model_id: str) -> Path:
 def model_installed(model_id: str) -> bool:
     path = model_dir(model_id)
     return (path / "config.json").is_file() and (path / "model.safetensors").is_file()
+
+
+def engine_package_available(model_id: str) -> bool:
+    """True when the model's backend package is importable in this process.
+
+    Used to expose optional engines (e.g. VoxCPM2) only when both the weights
+    and the package are present. Does not import the package itself.
+    """
+    import importlib.util
+
+    meta = MODEL_REGISTRY.get(model_id)
+    if not meta or not model_installed(model_id):
+        return False
+    backend = meta.get("backend", "qwen3_tts")
+    if backend == "qwen3_tts":
+        return importlib.util.find_spec("qwen_tts") is not None
+    if backend == "voxcpm":
+        return importlib.util.find_spec("voxcpm") is not None
+    return False
 
 
 def ensure_dirs() -> None:

@@ -216,6 +216,23 @@
         "title": "CombineBody",
         "type": "object"
       },
+      "DefaultBaseModelBody": {
+        "properties": {
+          "model_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Id"
+          }
+        },
+        "title": "DefaultBaseModelBody",
+        "type": "object"
+      },
       "GenerateRequest": {
         "description": "Use voice_id for cloning or preset_speaker for CustomVoice.",
         "examples": [
@@ -2205,6 +2222,49 @@
         "summary": "Reference Audio",
         "tags": [
           "voices"
+        ]
+      }
+    },
+    "/api/system/default-base-model": {
+      "post": {
+        "operationId": "set_default_base_api_system_default_base_model_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DefaultBaseModelBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Set Default Base Api System Default Base Model Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Default Base",
+        "tags": [
+          "system"
         ]
       }
     },

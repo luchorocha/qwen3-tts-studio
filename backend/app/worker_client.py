@@ -80,7 +80,7 @@ class WorkerClient:
 
     def _sync_worker_status(self, data: dict) -> None:
         self.status["loaded_model"] = data.get("model_id")
-        for key in ("device", "dtype", "peak_rss_mb", "rss_mb", "torch_version"):
+        for key in ("backend", "device", "dtype", "peak_rss_mb", "rss_mb", "torch_version"):
             if data.get(key) is not None:
                 self.status[key] = data[key]
 

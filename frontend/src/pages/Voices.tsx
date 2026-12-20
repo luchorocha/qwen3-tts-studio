@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import ReferenceAudio from "../components/ReferenceAudio";
 import { apiDelete, apiGet, apiPatch, apiPostForm, errorMessage } from "../api";
-import { AudioPlayer, EmptyState, Notice, Spinner } from "../components/Common";
+import { AudioPlayer, EmptyState, Notice, Spinner, useConfirm } from "../components/Common";
 import type { Options, Voice, VoiceReference } from "../types";
 
 const EMPTY_FORM = {
@@ -29,7 +29,7 @@ export default function Voices() {
   const [expandedAdd, setExpandedAdd] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<any>({});
-
+  const confirm = useConfirm();
 
   const refresh = async () => {
     try {
@@ -80,7 +80,14 @@ export default function Voices() {
   };
 
   const deleteVoice = async (voice: Voice) => {
-    if (!window.confirm(`Delete voice "${voice.name}" and all its reference recordings? Generations keep their audio but lose the voice link.`)) return;
+    const ok = await confirm({
+      title: `Delete voice "${voice.name}"?`,
+      message:
+        "All its reference recordings are removed. Generations keep their audio but lose the voice link.",
+      confirmLabel: "Delete",
+      danger: true,
+    });
+    if (!ok) return;
     setError("");
     try {
       await apiDelete(`/api/voices/${voice.id}`);
@@ -117,7 +124,13 @@ export default function Voices() {
   };
 
   const deleteRef = async (ref: VoiceReference) => {
-    if (!window.confirm("Delete this reference recording?")) return;
+    const ok = await confirm({
+      title: "Delete this reference recording?",
+      message: "The clip and its transcript are removed from the voice profile.",
+      confirmLabel: "Delete",
+      danger: true,
+    });
+    if (!ok) return;
     setError("");
     try {
       await apiDelete(`/api/references/${ref.id}`);
@@ -284,8 +297,6 @@ export default function Voices() {
                           {" "}· {ref.duration_sec.toFixed(2)} s · {ref.sample_rate} Hz · uploaded {new Date(ref.created_at).toLocaleDateString()}
                         </span>
                         {ref.is_default && <span className="badge badge-accent">default</span>}
-                        {ref.emotion_tag && <span className="badge">emotion: {ref.emotion_tag}</span>}
-                        {ref.delivery_tag && <span className="badge">delivery: {ref.delivery_tag}</span>}
                         {ref.x_vector_only && <span className="badge badge-warn">x-vector only</span>}
                       </div>
                       <div className="ref-actions">
@@ -295,19 +306,34 @@ export default function Voices() {
                         <button className="btn btn-danger btn-sm" onClick={() => deleteRef(ref)}>Delete</button>
                       </div>
                     </div>
-                    <AudioPlayer src={ref.audio_url} />
-                    <label className="field compact-field">
-                      <span className="dim small">Transcript (editable)</span>
-                      <input
-                        key={`${ref.id}-${ref.transcript}`}
-                        defaultValue={ref.transcript}
-                        placeholder="Exact words spoken in this recording…"
-                        onBlur={(e) => {
-                          const val = e.target.value.trim();
-                          if (val !== ref.transcript) patchRef(ref, { transcript: val });
-                        }}
-                      />
-                    </label>
+                    <AudioPlayer src={ref.audio_url} title={ref.original_filename || "reference.wav"} />
+                    <div className="ref-tag-row">
+                      <label className="field compact-field">
+                        <span className="dim small">Emotion tag</span>
+                        <select
+                          value={ref.emotion_tag || ""}
+                          onChange={(e) => patchRef(ref, { emotion_tag: e.target.value })}
+                        >
+                          <option value="">None / neutral</option>
+                          {(options?.emotions || []).map((e) => (
+                            <option key={e.id} value={e.id}>{e.label}</option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="field compact-field">
+                        <span className="dim small">Delivery tag</span>
+                        <select
+                          value={ref.delivery_tag || ""}
+                          onChange={(e) => patchRef(ref, { delivery_tag: e.target.value })}
+                        >
+                          <option value="">None / neutral</option>
+                          {(options?.deliveries || []).map((d) => (
+                            <option key={d.id} value={d.id}>{d.label}</option>
+                          ))}
+                        </select>
+                      </label>
+                    </div>
+                    <TranscriptField reference={ref} onSave={patchRef} />
                   </div>
                 ))}
               </div>
@@ -333,6 +359,64 @@ export default function Voices() {
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * Reference transcript with explicit Save (mobile keyboards make onBlur-only
+ * saving unreliable) plus onBlur auto-save for desktop convenience.
+ */
+function TranscriptField({
+  reference,
+  onSave,
+}: {
+  reference: VoiceReference;
+  onSave: (ref: VoiceReference, fields: Record<string, any>) => Promise<void>;
+}) {
+  const [value, setValue] = useState(reference.transcript);
+  const [savedFlash, setSavedFlash] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setValue(reference.transcript);
+  }, [reference.id, reference.transcript]);
+
+  const dirty = value.trim() !== reference.transcript;
+
+  const save = async () => {
+    if (!dirty || saving) return;
+    setSaving(true);
+    try {
+      await onSave(reference, { transcript: value.trim() });
+      setSavedFlash(true);
+      window.setTimeout(() => setSavedFlash(false), 2000);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="transcript-row">
+      <label className="field compact-field grow">
+        <span className="dim small">Transcript (editable)</span>
+        <input
+          value={value}
+          placeholder="Exact words spoken in this recording…"
+          onChange={(e) => setValue(e.target.value)}
+          onBlur={() => {
+            if (dirty) void save();
+          }}
+        />
+      </label>
+      <button
+        type="button"
+        className={`btn btn-sm ${dirty ? "btn-primary" : "btn-ghost"}`}
+        disabled={!dirty || saving}
+        onClick={() => void save()}
+      >
+        {saving ? "Saving…" : dirty ? "Save transcript" : savedFlash ? "Saved ✓" : "Saved"}
+      </button>
     </div>
   );
 }

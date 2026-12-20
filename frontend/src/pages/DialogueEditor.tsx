@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { apiDelete, apiGet, apiPatch, apiPost, errorMessage } from "../api";
-import { AudioPlayer, EmptyState, formatDate, formatSeconds, Notice, ProgressBar, Spinner, StatusPill } from "../components/Common";
-import type { Character, Line, Options, ProjectDetail, ProjectExport, Voice } from "../types";
+import { AudioPlayer, CollapsibleNotice, EmptyState, formatDate, formatSeconds, Notice, ProgressBar, Spinner, StatusPill, useConfirm } from "../components/Common";
+import { useStudioState } from "../context/StudioStateContext";
+import type { Character, Generation, Line, Options, ProjectDetail, ProjectExport, Voice } from "../types";
 
 const PALETTE = ["#6366f1", "#ec4899", "#f59e0b", "#10b981", "#06b6d4", "#f43f5e", "#8b5cf6", "#84cc16"];
 
@@ -21,6 +22,9 @@ export default function DialogueEditor() {
   const [description, setDescription] = useState("");
   const [baseModel, setBaseModel] = useState("");
   const [settingsDirty, setSettingsDirty] = useState(false);
+  const [mobileTab, setMobileTab] = useState<"lines" | "cast" | "export">("lines");
+  const confirm = useConfirm();
+  const { trackGeneration } = useStudioState();
 
   const [charName, setCharName] = useState("");
   const [charMode, setCharMode] = useState<"voice" | "preset">("voice");
@@ -137,7 +141,13 @@ export default function DialogueEditor() {
   };
 
   const deleteCharacter = async (charId: string) => {
-    if (!window.confirm("Delete this character? Lines assigned to it will need a new character.")) return;
+    const ok = await confirm({
+      title: "Delete this character?",
+      message: "Lines assigned to it will need a new character.",
+      confirmLabel: "Delete",
+      danger: true,
+    });
+    if (!ok) return;
     try {
       await apiDelete(`/api/characters/${charId}`);
       await refresh();
@@ -163,7 +173,13 @@ export default function DialogueEditor() {
   };
 
   const deleteLine = async (lineId: string) => {
-    if (!window.confirm("Delete this line?")) return;
+    const ok = await confirm({
+      title: "Delete this line?",
+      message: "The line and its generation history link are removed.",
+      confirmLabel: "Delete",
+      danger: true,
+    });
+    if (!ok) return;
     try {
       await apiDelete(`/api/lines/${lineId}`);
       await refresh();
@@ -189,7 +205,8 @@ export default function DialogueEditor() {
   const generateLine = async (lineId: string) => {
     setError("");
     try {
-      await apiPost(`/api/lines/${lineId}/generate`);
+      const gen = await apiPost<Generation>(`/api/lines/${lineId}/generate`);
+      if (gen?.id) trackGeneration(gen);
       await refresh();
     } catch (e) {
       setError(errorMessage(e));
@@ -198,13 +215,24 @@ export default function DialogueEditor() {
 
   const generateProject = async (onlyMissing: boolean) => {
     if (!id) return;
-    if (!onlyMissing && !window.confirm("Regenerate every line that is not already queued? Existing audio will be replaced by the new take (old takes stay in History).")) return;
+    if (!onlyMissing) {
+      const ok = await confirm({
+        title: "Regenerate every line?",
+        message:
+          "Every line that is not already queued is regenerated. Existing audio will be replaced by the new take (old takes stay in History).",
+        confirmLabel: "Regenerate all",
+        danger: true,
+      });
+      if (!ok) return;
+    }
     setError("");
     setBusy("generate");
     try {
-      const res = await apiPost<{ generations: any[]; skipped: string[] }>(`/api/projects/${id}/generate`, { only_missing: onlyMissing });
+      const res = await apiPost<{ generations: Generation[]; skipped: string[] }>(`/api/projects/${id}/generate`, { only_missing: onlyMissing });
       if (!res.generations.length) {
         setError(onlyMissing ? "Nothing to generate — every line already has audio. Use “Regenerate all” to redo lines." : "No lines could be queued.");
+      } else if (res.generations[0]?.id) {
+        trackGeneration(res.generations[0]);
       }
       await refresh();
     } catch (e) {
@@ -253,7 +281,13 @@ export default function DialogueEditor() {
 
   const deleteProject = async () => {
     if (!id || !project) return;
-    if (!window.confirm(`Delete dialogue "${project.title}"?`)) return;
+    const ok = await confirm({
+      title: `Delete dialogue "${project.title}"?`,
+      message: "All lines, characters and exports of this project are removed.",
+      confirmLabel: "Delete",
+      danger: true,
+    });
+    if (!ok) return;
     try {
       await apiDelete(`/api/projects/${id}`);
       navigate("/dialogues");
@@ -297,18 +331,45 @@ export default function DialogueEditor() {
 
       {error && <Notice kind="error">{error}</Notice>}
 
-      <Notice kind="info" title="How direction works here:">
-        Characters backed by a <strong>cloned voice</strong> use a Base model — no native instruction channel; the
-        line's emotion/delivery only picks a matching <em>tagged reference variant</em> (otherwise the default
-        reference). Characters backed by a <strong>preset speaker</strong> use CustomVoice 1.7B with a real
-        natural-language instruction. Mixing both in one project makes the single worker swap models between lines
-        (grouped to minimize reloads).
-      </Notice>
+      <CollapsibleNotice
+        kind="info"
+        summary="How direction works here: Base cloning picks a tagged reference variant; preset speakers get real instructions."
+      >
+        <strong>How direction works here:</strong> Characters backed by a <strong>cloned voice</strong> use a Base model
+        — no native instruction channel; the line's emotion/delivery only picks a matching{" "}
+        <em>tagged reference variant</em> (otherwise the default reference). Characters backed by a{" "}
+        <strong>preset speaker</strong> use CustomVoice 1.7B with a real natural-language instruction. Mixing both in
+        one project makes the single worker swap models between lines (grouped to minimize reloads).
+      </CollapsibleNotice>
 
-      <div className="editor-grid">
+      <nav className="mobile-subtabs" aria-label="Editor sections">
+        <button
+          type="button"
+          className={`mobile-subtab${mobileTab === "lines" ? " active" : ""}`}
+          onClick={() => setMobileTab("lines")}
+        >
+          Lines <span className="subtab-count">{project.lines.length}</span>
+        </button>
+        <button
+          type="button"
+          className={`mobile-subtab${mobileTab === "cast" ? " active" : ""}`}
+          onClick={() => setMobileTab("cast")}
+        >
+          Cast <span className="subtab-count">{project.characters.length}</span>
+        </button>
+        <button
+          type="button"
+          className={`mobile-subtab${mobileTab === "export" ? " active" : ""}`}
+          onClick={() => setMobileTab("export")}
+        >
+          Export
+        </button>
+      </nav>
+
+      <div className="editor-grid" data-tab={mobileTab}>
         <div className="stack">
           {/* Characters */}
-          <section className="card">
+          <section className="card editor-cast">
             <h2>Characters</h2>
             {project.characters.length === 0 && <div className="dim small">No characters yet — add at least one below.</div>}
             <div className="char-list">
@@ -402,7 +463,7 @@ export default function DialogueEditor() {
           </section>
 
           {/* Lines */}
-          <section className="stack">
+          <section className="stack editor-lines">
             {project.lines.length === 0 ? (
               <EmptyState title="No lines yet">
                 Add characters, then add dialogue lines in order. Each line can override language, emotion and delivery.
@@ -433,7 +494,7 @@ export default function DialogueEditor() {
         </div>
 
         {/* Right rail */}
-        <aside className="stack">
+        <aside className="stack editor-export">
           <section className="card">
             <h2>Combine & export</h2>
             <label className="field">
@@ -536,6 +597,10 @@ function LineEditor({
   });
   const [saveError, setSaveError] = useState("");
   const [savedFlash, setSavedFlash] = useState(false);
+  // Direction controls are collapsed behind a summary pill on mobile.
+  const [controlsOpen, setControlsOpen] = useState(
+    () => typeof window === "undefined" || window.innerWidth > 820
+  );
   const timerRef = useRef<number | null>(null);
   const draftRef = useRef(draft);
   draftRef.current = draft;
@@ -635,7 +700,22 @@ function LineEditor({
           disabled={active}
         />
 
-        <div className="line-controls">
+        <button
+          type="button"
+          className="line-summary-btn"
+          aria-expanded={controlsOpen}
+          onClick={() => setControlsOpen((v) => !v)}
+        >
+          <span className="line-summary-pill">
+            {draft.language} · {draft.emotion || "neutral"}
+            {draft.delivery ? ` · ${draft.delivery}` : ""}
+          </span>
+          <span className="line-summary-caret" aria-hidden="true">
+            {controlsOpen ? "▴" : "▾"}
+          </span>
+        </button>
+
+        <div className={`line-controls${controlsOpen ? "" : " collapsed"}`}>
           <label className="mini-field">
             <span>Language</span>
             <select value={draft.language} onChange={(e) => scheduleSave({ ...draft, language: e.target.value })} disabled={active}>

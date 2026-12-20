@@ -100,7 +100,8 @@ def resolve_model(model_id: str | None, kind: str) -> str:
     if not meta:
         raise ValidationError(f"Unknown model '{model_id}'")
     if kind == "base" and meta["kind"] != "base":
-        raise ValidationError("Voice cloning requires a Base model (0.6B-Base or 1.7B-Base)")
+        base_ids = ", ".join(k for k, v in MODEL_REGISTRY.items() if v["kind"] == "base")
+        raise ValidationError(f"Voice cloning requires a Base model ({base_ids})")
     if kind == "custom_voice" and meta["kind"] != "custom_voice":
         raise ValidationError("Preset speakers with instructions require the CustomVoice 1.7B model")
     return model_id

@@ -124,6 +124,9 @@ class Scheduler:
                     "x_vector_only": bool(ref.get("x_vector_only")),
                     "text": gen["text"],
                     "language": gen["language"],
+                    # Used by engines with a style channel (VoxCPM2 `(style)` prefix).
+                    "emotion": gen.get("emotion") or "",
+                    "delivery": gen.get("delivery") or "",
                     "params": params,
                     "seed": gen.get("seed"),
                     "output_path": str(out_abs),

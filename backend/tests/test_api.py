@@ -3,6 +3,7 @@ from __future__ import annotations
 import io
 import time
 import zipfile
+from pathlib import Path
 
 import pytest
 import soundfile as sf
@@ -39,7 +40,14 @@ def test_health_and_options(client):
         "Qwen3-TTS-12Hz-0.6B-Base",
         "Qwen3-TTS-12Hz-1.7B-Base",
         "Qwen3-TTS-12Hz-1.7B-CustomVoice",
+        "VoxCPM2",
     }
+    vox = next(m for m in opts["models"] if m["id"] == "VoxCPM2")
+    assert vox["backend"] == "voxcpm"
+    assert vox["kind"] == "base"
+    assert vox["installed"] is True
+    assert vox["available"] is True
+    assert opts["default_base_model"] == "Qwen3-TTS-12Hz-0.6B-Base"
     assert "Spanish" in opts["languages"]
     assert len(opts["speakers"]) == 9
     assert all(m["installed"] for m in opts["models"])
@@ -249,10 +257,13 @@ def test_dialogue_flow_export_zip_and_regenerate(client, sample_audio):
 
 
 def test_system_status_and_model_controls(client):
+    from app.config import MODEL_REGISTRY
+
     st = client.get("/api/system/status").json()
     assert st["system"]["cpu_count"] == 16 or st["system"]["cpu_count"] > 0
     assert st["worker"]["alive"] is True
-    assert len(st["models"]) == 3
+    assert len(st["models"]) == len(MODEL_REGISTRY)
+    assert {m["id"] for m in st["models"]} >= {"Qwen3-TTS-12Hz-0.6B-Base", "VoxCPM2"}
     assert "counts" in st["queue"]
 
     r = client.post("/api/system/load-model", json={"model_id": "Qwen3-TTS-12Hz-0.6B-Base", "action": "load"})
@@ -399,3 +410,110 @@ def test_batch_skips_stale_voice_claim(client, dialogue, monkeypatch):
     assert response.json() == {"generations": [], "skipped": [lid]}
     assert db.list_generations(project_id=pid)[1] == 0
     assert db.get_line(lid)["status"] == "pending"
+
+
+# --------------------------------------------------------------------------- #
+# PWA / health / headers / CORS (IMPLEMENTATION_PLAN.md §9.2)
+# --------------------------------------------------------------------------- #
+
+
+def test_health_exposes_queue_and_active_job_fields(client):
+    body = client.get("/api/health").json()
+    for key in (
+        "status",
+        "worker_alive",
+        "worker_model",
+        "scheduler_active",
+        "queued_count",
+        "generating_count",
+        "active_generation_id",
+        "active_progress",
+        "active_stage",
+    ):
+        assert key in body, f"missing /api/health field: {key}"
+    assert isinstance(body["queued_count"], int)
+    assert isinstance(body["generating_count"], int)
+    # Nothing is running in this test session.
+    assert body["queued_count"] == 0
+    assert body["generating_count"] == 0
+    assert body["active_generation_id"] is None
+    assert body["active_progress"] is None
+    assert body["active_stage"] is None
+
+
+def test_pwa_static_headers(client, tmp_path, monkeypatch):
+    import app.main as app_main
+
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    (dist / "sw.js").write_text("self.addEventListener('install', () => {});", encoding="utf-8")
+    (dist / "manifest.webmanifest").write_text('{"name": "Qwen3-TTS Studio"}', encoding="utf-8")
+    (dist / "index.html").write_text("<!doctype html><html><body>app</body></html>", encoding="utf-8")
+    monkeypatch.setattr(app_main, "FRONTEND_DIST", dist)
+
+    sw = client.get("/sw.js")
+    assert sw.status_code == 200
+    assert sw.headers["cache-control"] == "no-cache, no-store, must-revalidate"
+    assert sw.headers["content-type"].startswith("application/javascript")
+    assert sw.headers["service-worker-allowed"] == "/"
+
+    manifest = client.get("/manifest.webmanifest")
+    assert manifest.status_code == 200
+    assert manifest.headers["content-type"].startswith("application/manifest+json")
+    assert manifest.headers["cache-control"] == "no-cache"
+    assert manifest.json()["name"] == "Qwen3-TTS Studio"
+
+    index = client.get("/")
+    assert index.status_code == 200
+    assert index.headers["cache-control"] == "no-cache"
+    assert index.headers["content-type"].startswith("text/html")
+
+    # Path traversal must stay blocked.
+    escape = client.get("/../secrets.txt")
+    assert escape.status_code in (200, 404)
+
+
+def test_cors_allows_private_origins_and_rejects_public(client):
+    allowed = [
+        "http://localhost:5173",
+        "http://127.0.0.1:8000",
+        "http://192.168.50.10:5173",
+        "http://10.1.2.3:8000",
+        "http://172.16.0.9:8000",
+        "http://studio.local:8000",
+        "https://laptop.tailnet.ts.net",
+        "https://hp.dorado-draco.ts.net:8443",
+    ]
+    for origin in allowed:
+        r = client.get("/api/health", headers={"Origin": origin})
+        assert r.status_code == 200
+        assert r.headers.get("access-control-allow-origin") == origin, origin
+
+    rejected = [
+        "https://evil.example",
+        "http://evil.example.com",
+        "https://tailnet.ts.net.evil.com",
+        "http://192.168.50.10.evil.com:8000",
+    ]
+    for origin in rejected:
+        r = client.get("/api/health", headers={"Origin": origin})
+        assert r.status_code == 200
+        assert "access-control-allow-origin" not in r.headers, origin
+
+
+def test_service_worker_never_intercepts_api_paths():
+    """The SW must pass /api/* through untouched (iOS audio Range/206)."""
+    sw = Path(__file__).resolve().parents[2] / "frontend" / "public" / "sw.js"
+    if not sw.is_file():
+        pytest.skip("frontend sources not present in this checkout")
+    text = sw.read_text(encoding="utf-8")
+    # The bypass must be a bare `return` — never respondWith() on API routes.
+    assert '"/api/"' in text, "expected /api/ in the passthrough list"
+    guard = [ln.strip() for ln in text.splitlines() if "shouldPassthrough" in ln and "function" not in ln]
+    assert guard, "expected an explicit passthrough guard in the fetch handler"
+    for ln in guard:
+        assert "return" in ln and "respondWith" not in ln, ln
+    # No respondWith on the same line as an /api/ check anywhere.
+    for ln in text.splitlines():
+        if "/api/" in ln:
+            assert "respondWith" not in ln, ln

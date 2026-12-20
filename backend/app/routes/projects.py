@@ -12,7 +12,8 @@ from fastapi.responses import FileResponse
 from ..api_docs import binary_responses
 from .. import db, runtime
 from ..audio import AudioError, build_export_zip, concat_with_silence, safe_filename, wav_duration
-from ..config import CUSTOM_VOICE_MODEL, DATA_DIR, DEFAULT_BASE_MODEL, MODEL_REGISTRY, model_installed
+from ..config import CUSTOM_VOICE_MODEL, DATA_DIR, MODEL_REGISTRY, model_installed
+from ..settings import get_default_base_model
 from ..serializers import serialize_export, serialize_generation, serialize_project
 from ..services import enqueue_generation, enqueue_line, ensure_installed
 from ..validation import (
@@ -68,10 +69,11 @@ def create_project(body: ProjectCreate) -> dict:
     title = body.title.strip()
     if not title:
         raise HTTPException(400, "Project title is required")
-    base_model = body.base_model_id or DEFAULT_BASE_MODEL
+    base_model = body.base_model_id or get_default_base_model()
     meta = MODEL_REGISTRY.get(base_model)
     if not meta or meta["kind"] != "base":
-        raise HTTPException(400, "base_model_id must be a Base model (0.6B-Base or 1.7B-Base)")
+        base_ids = ", ".join(k for k, v in MODEL_REGISTRY.items() if v["kind"] == "base")
+        raise HTTPException(400, f"base_model_id must be a Base cloning model ({base_ids})")
     if not (0 <= body.silence_sec <= 10):
         raise HTTPException(400, "silence_sec must be between 0 and 10")
     return serialize_project(db.create_project(title, body.description.strip(), base_model, body.silence_sec))
@@ -304,7 +306,7 @@ def _prevalidate_line(project: dict, line: dict) -> None:
             raise HTTPException(400, f"Line {line['position'] + 1}: character voice profile no longer exists")
         if not (voice.get("references") or []):
             raise HTTPException(400, f"Line {line['position'] + 1}: voice '{voice['name']}' has no reference recording")
-        model = project.get("base_model_id") or DEFAULT_BASE_MODEL
+        model = project.get("base_model_id") or get_default_base_model()
         if not model_installed(model):
             raise HTTPException(400, f"Model {model} is not installed. Run: scripts/download_models.py --models {model}")
     elif char.get("preset_speaker"):

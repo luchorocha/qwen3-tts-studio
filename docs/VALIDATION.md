@@ -15,6 +15,12 @@
 > the Voices tab for a personal test. Objective measurements (RMS, rough F0, spectral centroid) are
 > **proxies**: always listen to the WAV files in `docs/validation/audio/` to judge emotion and voice
 > similarity yourself.
+>
+> **Scope note — second engine.** This matrix covers the three Qwen3-TTS models only; `scripts/validate.py`
+> does not exercise `VoxCPM2`. That engine was verified separately (real weights, real HTTP API): a Spanish
+> clone with a `calm` style prefix produced 13.1 s of 48 kHz audio in 123 s (RTF 8.33, peak RSS 15.2 GB), and
+> the same worker then switched back to Qwen 0.6B and generated 24 kHz audio without a restart. See the
+> "Optional second engine: VoxCPM2" section of the README for the full measured comparison.
 
 ## Summary
 

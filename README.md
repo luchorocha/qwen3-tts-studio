@@ -6,21 +6,26 @@ subscriptions, no telemetry: after the one-time dependency/weight download, the 
 on CPU and serves its UI at **http://localhost:8000**.
 
 - **Backend:** Python 3.12 + FastAPI, SQLite + filesystem persistence, FFmpeg/soundfile audio.
-- **Inference:** isolated worker subprocess that loads one official Qwen3-TTS model at a time, runs one job
-  at a time from a persistent queue, and reports live progress, timings and memory metrics.
+- **Inference:** isolated worker subprocess that loads one model at a time, runs one job at a time from a
+  persistent queue, and reports live progress, timings and memory metrics.
+- **Engines:** Qwen3-TTS (default) plus the optional second engine **VoxCPM2** for cloning — same UI,
+  same queue, switch per voice line or per dialogue project.
 - **Frontend:** React + TypeScript + Vite (static build served by FastAPI, no external CDNs/fonts).
 
-> **Honest emotion-direction limitation.** The Base voice-cloning models (`0.6B-Base`, `1.7B-Base`) have **no
-> instruction channel**. Asking for "fear" or "whisper" on a cloned voice only selects a reference variant
+> **Honest emotion-direction limitation.** The Qwen Base voice-cloning models (`0.6B-Base`, `1.7B-Base`) have
+> **no instruction channel**. Asking for "fear" or "whisper" on a cloned voice only selects a reference variant
 > tagged with that emotion/delivery (if you uploaded one); otherwise the default reference is used and the
 > requested direction is not applied — the UI tells you when that happens. Genuine natural-language
 > instructions are supported by the optional **`Qwen3-TTS-12Hz-1.7B-CustomVoice`** preset-speaker mode
-> (9 built-in speakers). See [docs/VALIDATION.md](docs/VALIDATION.md) for measured results.
+> (9 built-in speakers). **VoxCPM2** is the exception among cloning engines: it accepts a natural-language
+> `(style)` prefix, so emotion/delivery are applied to cloned speech too. See
+> [docs/VALIDATION.md](docs/VALIDATION.md) for measured Qwen results.
 
 ## Quick start
 
-Requirements: Linux x86_64, curl, Git, Bash, FFmpeg, Node.js 20+ / npm, `uv` (or Python 3.12), ~15 GB free disk for all
-models (~2.5 GB for the default model only), 16 GB RAM recommended for 0.6B (24+ GB for 1.7B models).
+Requirements: Linux x86_64, curl, Git, Bash, FFmpeg, Node.js 20+ / npm, `uv` (or Python 3.12), ~17 GB free disk for all
+models (~2.5 GB for the default model only), 16 GB RAM recommended for 0.6B (24+ GB for 1.7B models, ~15 GB peak for
+VoxCPM2).
 
 Run as your normal user:
 
@@ -48,9 +53,11 @@ Useful installer variants:
 
 ```bash
 ./scripts/install.sh --skip-models       # do not download the default model yet
-./scripts/install.sh --all-models        # download all three registered models (~12 GB)
+./scripts/install.sh --no-voxcpm         # skip the optional VoxCPM2 engine package
+./scripts/install.sh --all-models        # download all four registered models (~17 GB)
 .venv/bin/python scripts/download_models.py --list                  # installed state + sizes
 .venv/bin/python scripts/download_models.py --models Qwen3-TTS-12Hz-1.7B-CustomVoice
+.venv/bin/python scripts/download_models.py --models VoxCPM2        # optional second engine weights (~4.7 GB)
 ```
 
 Development mode (backend auto-reload on :8000 + Vite HMR on :5173):
@@ -70,6 +77,43 @@ QWEN_TTS_THREADS=8 ./start.sh
 ```
 
 The System page shows the configured thread count; the validation run used 8 threads for speed.
+
+## Use from your phone (PWA)
+
+Run the studio on your laptop and install it on your Android phone or iPhone:
+
+```bash
+./start.sh --lan            # binds 0.0.0.0, prints reachable URL(s) + a terminal QR code
+./start.sh --lan --https    # same, but over TLS (mkcert if installed, else openssl SAN cert)
+./start.sh --qr             # print the QR code for the default loopback URL
+```
+
+Scan the QR code with your phone camera (same Wi-Fi network), then:
+
+- **Android (Chrome/Brave/Edge over HTTPS or localhost):** a native *Install app* prompt appears; the
+  first-visit banner also offers manual **Add to Home screen** steps.
+- **iOS (iPhone/iPad Safari):** tap **Share → Add to Home Screen** — the banner shows the exact steps.
+- Over plain `http://192.168.x.x` everything still works, but browsers block 1-tap install, microphone
+  recording and notifications because the origin is not secure.
+
+**Recommended: Tailscale** for zero-warning trusted HTTPS on both platforms (no certificate prompts):
+
+```bash
+tailscale up                 # once, on laptop and phone
+./start.sh --lan &
+tailscale serve --bg 8000    # https://<machine>.<tailnet>.ts.net → localhost:8000
+```
+
+Then scan the QR / open the printed `https://…ts.net` URL: PWA install, microphone recording in Voices
+and Web Notifications all work. `./start.sh --https` is the offline alternative (self-signed or mkcert
+certificate; phones must trust the CA first).
+
+The installed app caches only the static shell (service worker); `/api/*` and audio streaming are never
+cached, so progress, history and `<audio>` byte-range playback stay correct. A mini-bar shows the active
+generation on every tab, and a toast (plus optional notification) fires when a take finishes.
+
+**Security:** the server has no authentication — keep `--lan` on trusted private networks or Tailscale,
+never port-forward it to the public internet.
 
 ## Public API
 
@@ -135,6 +179,7 @@ The theme menu in the header defaults to **Auto**, which follows your browser’
 | `Qwen3-TTS-12Hz-0.6B-Base` | Base | yes | no | 2.5 GB | ~5.7–7.6 GB | Default; fastest |
 | `Qwen3-TTS-12Hz-1.7B-Base` | Base | yes | no | 4.5 GB | ~11.5 GB | Optional higher quality; ~1.7× slower |
 | `Qwen3-TTS-12Hz-1.7B-CustomVoice` | CustomVoice | no | yes (9 preset speakers) | 4.5 GB | ~11.7 GB | Genuine emotion/delivery instructions |
+| `VoxCPM2` | Base (voxcpm engine) | yes | yes — `(style)` prefix | 4.7 GB | ~15.2 GB | Optional second engine, 48 kHz out, slowest on CPU |
 
 `Qwen3-TTS-12Hz-0.6B-CustomVoice` is intentionally not selectable: its `generate_custom_voice` forces
 `instruct=None` (no native instruction) and it cannot clone voices, so it offers nothing this app needs.
@@ -143,6 +188,61 @@ Upstream issue QwenLM/Qwen3-TTS#281 confirms 12 Hz Base models are not trained f
 Model weights are stored **outside the repository** in `~/.local/share/qwen3-tts/models` (override with
 `QWEN_TTS_MODELS_DIR`). The runtime forces `HF_HUB_OFFLINE=1`, `TRANSFORMERS_OFFLINE=1`,
 `HF_DATASETS_OFFLINE=1` and loads models from those local directories only.
+
+## Optional second engine: VoxCPM2
+
+`VoxCPM2` (`openbmb/VoxCPM2`, **Apache-2.0**, 2.29B parameters) is registered next to the Qwen models as a
+second, optional cloning engine. It is **not** a Qwen model — it is offered because it adds things Qwen3-TTS
+cannot do here (48 kHz output, real style control on cloned speech), at the cost of being the slowest engine
+on CPU. Qwen3-TTS stays the default; nothing changes unless you pick VoxCPM2.
+
+Enable it (the `voxcpm` package is installed by `scripts/install.sh` unless you pass `--no-voxcpm`):
+
+```bash
+.venv/bin/python scripts/download_models.py --models VoxCPM2   # ~4.7 GB weights, one-time
+```
+
+Then choose **VoxCPM2 2.29B — optional clone engine (experimental)** in the Studio *Base model* selector or in a
+dialogue project's base model, or load it from the System tab. Any Base engine can also be made the app-wide
+default (**System → Make default engine**): new generations and new dialogue projects then start on it, and the
+setting survives restarts. Qwen 0.6B Base is the shipped default. The worker unloads Qwen first: only one model is
+in RAM at a time, and the app refuses to switch while jobs are queued or running.
+
+How it differs from the Qwen Base models:
+
+- **Cloning modes.** If the reference recording has a transcript the app uses VoxCPM2 "ultimate cloning"
+  (reference audio + transcript continuation); with no transcript it falls back to reference-only isolation.
+- **Style control.** Emotion/delivery chosen in the UI are sent as a native `(style)` prefix, so direction is
+  genuinely applied to cloned speech (the Qwen Base models can only pick a tagged reference variant).
+- **48 kHz output** (Qwen3-TTS is 24 kHz). Individual line WAVs keep that rate; the combined dialogue
+  (`dialogue.wav` in an export) is still normalized to 24 kHz mono so mixed-engine projects line up.
+- **Qwen sampling parameters are ignored** — VoxCPM2 runs with a fixed guidance scale of 2.0 and 10 diffusion
+  steps. The seed is still honoured. The UI says so when this engine is selected.
+
+Measured on this laptop (Ryzen 7 7730U, 8 CPU threads, CPU-only, float32, real weights):
+
+| Metric | VoxCPM2 2.29B | Qwen 0.6B Base | Qwen 1.7B Base |
+|---|---|---|---|
+| Weights | 4.7 GB | 2.5 GB | 4.5 GB |
+| Model load | ~35 s | ~1.3 s | ~1.7 s |
+| Peak RSS | ~15.2 GB | ~5.7–7.6 GB | ~11.5 GB |
+| RTF (wall ÷ audio) | ~8–14× | ~6× | ~11× |
+
+Worked example from the app itself (124-character Spanish line, seed 7, `calm` style prefix): 13.1 s of 48 kHz
+audio in 123 s wall clock, RTF 8.33, peak RSS 15.2 GB; the same worker then switched back to Qwen 0.6B and
+generated 4.9 s of 24 kHz audio in 40 s (RTF 7.06) without a restart.
+
+Honest limits: VoxCPM2 is the slowest engine here and needs the most RAM, so it is marked *experimental* in the
+UI; if you only need Spanish cloning at 24 kHz, the default Qwen 0.6B is roughly 1.5–2× faster to load and to
+generate. bfloat16 also works on this CPU (≈11 GB RSS, ≈14× RTF) but is slower than float32, so the loader pins
+float32 on CPU and bfloat16 on CUDA. VoxCPM2 has not gone through the `scripts/validate.py` matrix that Qwen has —
+see [docs/VALIDATION.md](docs/VALIDATION.md) for the Qwen-only validation scope.
+
+VoxCPM2 is licensed Apache-2.0 by the VoxCPM team (OpenBMB); it is unrelated to Qwen/Alibaba.
+
+Offline was verified explicitly: loading and generating with `HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
+HF_DATASETS_OFFLINE=1` (what `start.sh` sets) works from the local directory alone — 12 s load and 11.4 s of
+wall clock for 1.12 s of 48 kHz audio, peak RSS 15.2 GB.
 
 Preset speakers for CustomVoice 1.7B: `Vivian`, `Serena`, `Uncle_Fu`, `Dylan`, `Eric`, `Ryan`, `Aiden`,
 `Ono_Anna`, `Sohee`.

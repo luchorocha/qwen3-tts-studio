@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { apiGet, apiPost, errorMessage } from "../api";
-import { AudioPlayer, EmptyState, formatMs, formatSeconds, Notice, ProgressBar, Spinner } from "../components/Common";
+import { AudioPlayer, CollapsibleNotice, EmptyState, formatMs, formatSeconds, Notice, ProgressBar, Spinner } from "../components/Common";
+import { useStudioState } from "../context/StudioStateContext";
 import type { Generation, Options, Voice, VoiceReference } from "../types";
 
 function matchReference(refs: VoiceReference[], emotion: string, delivery: string): { ref: VoiceReference | null; matched: boolean } {
@@ -62,6 +63,7 @@ export default function Studio() {
   const [activeJob, setActiveJob] = useState<Generation | null>(null);
   const [recent, setRecent] = useState<Generation[]>([]);
   const activeIdRef = useRef<string | null>(null);
+  const { trackGeneration } = useStudioState();
 
   const loadRecent = async () => {
     try {
@@ -120,6 +122,7 @@ export default function Studio() {
   const baseModels = useMemo(() => (options?.models || []).filter((m) => m.kind === "base"), [options]);
   const customModel = useMemo(() => (options?.models || []).find((m) => m.id === options?.custom_voice_model), [options]);
   const chosenModel = options?.models.find((m) => m.id === (mode === "clone" ? modelId : options?.custom_voice_model));
+  const voxcpmSelected = mode === "clone" && chosenModel?.backend === "voxcpm";
 
   const autoMatch = useMemo(() => {
     if (!selectedVoice) return { ref: null as VoiceReference | null, matched: false };
@@ -147,6 +150,17 @@ export default function Studio() {
   const setModeSafe = (next: "clone" | "preset") => {
     setMode(next);
     setFormError("");
+  };
+
+  // Surface the Current job card after submitting on mobile.
+  const focusJob = () => {
+    if (typeof window === "undefined" || window.innerWidth > 820) return;
+    window.setTimeout(() => {
+      document.getElementById("studio-current-job")?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    }, 60);
   };
 
   const submit = async () => {
@@ -180,6 +194,8 @@ export default function Studio() {
       const gen = await apiPost<Generation>("/api/generations", payload);
       setActiveJob(gen);
       activeIdRef.current = gen.id;
+      trackGeneration(gen);
+      focusJob();
     } catch (e) {
       setFormError(errorMessage(e));
     } finally {
@@ -194,6 +210,8 @@ export default function Studio() {
       const gen = await apiPost<Generation>(`/api/generations/${activeJob.id}/regenerate`);
       setActiveJob(gen);
       activeIdRef.current = gen.id;
+      trackGeneration(gen);
+      focusJob();
     } catch (e) {
       setFormError(errorMessage(e));
     }
@@ -224,10 +242,14 @@ export default function Studio() {
         <section className="card">
           <div className="mode-tabs">
             <button className={mode === "clone" ? "tab active" : "tab"} onClick={() => setModeSafe("clone")}>
-              Cloned voice <span className="tab-tag">Base</span>
+              <span className="tab-long">Cloned voice</span>
+              <span className="tab-short">Cloned</span>{" "}
+              <span className="tab-tag">Base</span>
             </button>
             <button className={mode === "preset" ? "tab active" : "tab"} onClick={() => setModeSafe("preset")}>
-              Preset speaker + instructions <span className="tab-tag">CustomVoice 1.7B</span>
+              <span className="tab-long">Preset speaker + instructions</span>
+              <span className="tab-short">Preset</span>{" "}
+              <span className="tab-tag">CustomVoice 1.7B</span>
             </button>
           </div>
 
@@ -307,6 +329,18 @@ export default function Studio() {
           <label className="field">
             <span>
               Text <span className="dim">({text.length}/{options.max_text_chars})</span>
+              {text.length > 0 && (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm text-clear"
+                  onClick={() => {
+                    setText("");
+                    setFormError("");
+                  }}
+                >
+                  Clear
+                </button>
+              )}
             </span>
             <textarea
               rows={4}
@@ -339,32 +373,61 @@ export default function Studio() {
           </div>
 
           {mode === "clone" ? (
-            <Notice kind={refMatched && (emotion || delivery) ? "success" : emotion || delivery ? "warn" : "info"}>
-              {emotion || delivery ? (
-                refMatched ? (
-                  <>
-                    <strong>Direction applied via reference variant:</strong>{" "}
-                    {manualRef ? "manual reference override" : "auto-selected variant"} ({effectiveRef ? describeRef(effectiveRef) : "none"}). Base
-                    models have no instruction channel, so the emotion/delivery is carried by the reference audio itself.
-                  </>
+            voxcpmSelected ? (
+              <CollapsibleNotice
+                kind="info"
+                summary="VoxCPM2 engine: emotion/delivery are sent as a native (style) prefix. See details."
+              >
+                <strong>VoxCPM2 engine (optional):</strong> emotion and delivery are sent as a native{" "}
+                <span className="mono">(style)</span> prefix, so the direction is applied even when no tagged reference
+                variant matches. Output is 48 kHz, and the Qwen sampling parameters below do not apply (VoxCPM2 uses
+                guidance scale and diffusion steps). CPU generation is noticeably slower than Qwen3-TTS — expect
+                roughly 8–14× real time on this laptop.
+              </CollapsibleNotice>
+            ) : (
+              <CollapsibleNotice
+                kind={refMatched && (emotion || delivery) ? "success" : emotion || delivery ? "warn" : "info"}
+                summary={
+                  emotion || delivery
+                    ? refMatched
+                      ? `Direction applied via ${manualRef ? "manual" : "auto-matched"} reference variant.`
+                      : "No matching emotion/delivery-tagged reference variant — direction may not be audible."
+                    : "Base models clone from reference audio; emotion/delivery only pick a tagged variant."
+                }
+              >
+                {emotion || delivery ? (
+                  refMatched ? (
+                    <>
+                      <strong>Direction applied via reference variant:</strong>{" "}
+                      {manualRef ? "manual reference override" : "auto-selected variant"} ({effectiveRef ? describeRef(effectiveRef) : "none"}). Base
+                      models have no instruction channel, so the emotion/delivery is carried by the reference audio itself.
+                    </>
+                  ) : (
+                    <>
+                      <strong>No matching emotion/delivery-tagged reference variant.</strong> Base cloning has no instruction
+                      channel, so the default reference{" "}
+                      {autoMatch.ref ? `(${describeRef(autoMatch.ref)})` : ""} will be used and this direction may not be
+                      audible. Add a tagged variant in <Link to="/voices">Voices</Link>, or use the CustomVoice 1.7B preset
+                      mode for genuine instruction control.
+                    </>
+                  )
                 ) : (
                   <>
-                    <strong>No matching emotion/delivery-tagged reference variant.</strong> Base cloning has no instruction
-                    channel, so the default reference{" "}
-                    {autoMatch.ref ? `(${describeRef(autoMatch.ref)})` : ""} will be used and this direction may not be
-                    audible. Add a tagged variant in <Link to="/voices">Voices</Link>, or use the CustomVoice 1.7B preset
-                    mode for genuine instruction control.
+                    Base models clone from reference audio and do not accept natural-language instructions. Emotion and
+                    delivery here only select a matching tagged reference variant (if one exists).
                   </>
-                )
-              ) : (
-                <>
-                  Base models clone from reference audio and do not accept natural-language instructions. Emotion and
-                  delivery here only select a matching tagged reference variant (if one exists).
-                </>
-              )}
-            </Notice>
+                )}
+              </CollapsibleNotice>
+            )
           ) : (
-            <Notice kind={previewInstruction ? "success" : "info"}>
+            <CollapsibleNotice
+              kind={previewInstruction ? "success" : "info"}
+              summary={
+                previewInstruction
+                  ? "CustomVoice 1.7B will receive the natural-language instruction below."
+                  : "Select an emotion or delivery to build an instruction for CustomVoice 1.7B."
+              }
+            >
               {previewInstruction ? (
                 <>
                   <strong>Genuine instruction sent to CustomVoice 1.7B:</strong> <span className="mono">{previewInstruction}</span>
@@ -372,7 +435,7 @@ export default function Studio() {
               ) : (
                 <>Select an emotion or delivery to build a natural-language instruction for CustomVoice 1.7B. Preset speakers cannot clone your own voice.</>
               )}
-            </Notice>
+            </CollapsibleNotice>
           )}
 
           {chosenModel && !chosenModel.installed && (
@@ -381,8 +444,21 @@ export default function Studio() {
             </Notice>
           )}
 
+          {voxcpmSelected && chosenModel?.installed && chosenModel.available === false && (
+            <Notice kind="error" title="VoxCPM2 engine package missing:">
+              The <span className="mono">voxcpm</span> Python package is not installed in this environment. Run{" "}
+              <span className="mono">scripts/install.sh --voxcpm</span> and restart the app.
+            </Notice>
+          )}
+
           <details className="advanced" open={showAdvanced} onToggle={(e) => setShowAdvanced((e.target as HTMLDetailsElement).open)}>
             <summary>Advanced sampling parameters & seed</summary>
+            {voxcpmSelected && (
+              <Notice kind="info">
+                VoxCPM2 ignores the Qwen sampling parameters below (it runs with a fixed guidance scale of 2.0 and 10
+                diffusion steps on CPU). Only <strong>seed</strong> still applies.
+              </Notice>
+            )}
             <div className="form-grid params-grid">
               <label className="field">
                 <span>Temperature ({params.temperature})</span>
@@ -442,15 +518,19 @@ export default function Studio() {
           {formError && <Notice kind="error">{formError}</Notice>}
 
           <div className="actions-row">
-            <button className="btn btn-primary btn-lg" onClick={submit} disabled={submitting || !text.trim()}>
+            <button className="btn btn-primary btn-lg generate-cta" onClick={submit} disabled={submitting || !text.trim()}>
               {submitting ? "Submitting…" : "Generate speech"}
             </button>
-            <span className="dim">Runs on CPU, one job at a time. Expect ~6–10× real time on the 0.6B Base model.</span>
+            <span className="dim cpu-hint">
+              {voxcpmSelected
+                ? "Runs on CPU, one job at a time. VoxCPM2 expects ~10–15× real time and ~15 GB peak RAM."
+                : "Runs on CPU, one job at a time. Expect ~6–10× real time on the 0.6B Base model."}
+            </span>
           </div>
         </section>
 
         <section className="stack">
-          <div className="card">
+          <div className="card" id="studio-current-job">
             <h2>Current job</h2>
             {!activeJob ? (
               <EmptyState title="No active generation">
@@ -483,7 +563,11 @@ export default function Studio() {
                 )}
                 {activeJob.status === "done" && (
                   <>
-                    <AudioPlayer src={activeJob.audio_url || ""} />
+                    <AudioPlayer
+                      src={activeJob.audio_url || ""}
+                      title={activeJob.text.slice(0, 60)}
+                      linkTo="/"
+                    />
                     <div className="metrics-grid">
                       <div><span>Duration</span><strong>{formatSeconds(activeJob.duration_sec)}</strong></div>
                       <div><span>Total wall</span><strong>{formatMs(activeJob.total_ms)}</strong></div>

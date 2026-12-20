@@ -10,6 +10,13 @@
     root.dataset.theme = mode === "auto" ? (system.matches ? "dark" : "light") : mode;
     const picker = document.querySelector("#theme-picker");
     if (picker) picker.value = mode;
+    // Keep the browser chrome / installed-PWA status bar in sync.  The guard
+    // keeps this file safe when copied to the static site (site/index.html),
+    // which has no theme-color meta tag.
+    const themeColor = document.querySelector('meta[name="theme-color"]');
+    if (themeColor) {
+      themeColor.setAttribute("content", root.dataset.theme === "light" ? "#f4f6fb" : "#0b1020");
+    }
   }
 
   let saved;

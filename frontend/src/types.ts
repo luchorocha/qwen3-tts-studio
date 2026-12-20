@@ -2,17 +2,22 @@ export interface ModelInfo {
   id: string;
   repo_id: string;
   kind: "base" | "custom_voice";
+  backend?: "qwen3_tts" | "voxcpm" | string;
+  experimental?: boolean;
+  available?: boolean;
+  engine_package_installed?: boolean;
   size: string;
   supports_clone: boolean;
   supports_instruct: boolean;
   default: boolean;
   approx_download_mb: number;
   approx_ram_gb: number;
-  approx_rtf: number;
+  approx_rtf: number | null;
   label: string;
   description: string;
   path: string;
   installed: boolean;
+  is_default?: boolean;
   downloaded_size_mb: number;
   download_command: string;
 }

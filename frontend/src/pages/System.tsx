@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { apiGet, apiPost, errorMessage } from "../api";
 import { formatMs, Notice, Spinner } from "../components/Common";
+import { useStudioState } from "../context/StudioStateContext";
+import { usePwa } from "../pwa";
 import type { ModelInfo } from "../types";
 
 interface SystemStatus {
@@ -27,6 +29,130 @@ interface SystemStatus {
 
 function mbToGb(mb: number): string {
   return `${(mb / 1024).toFixed(1)} GB`;
+}
+
+/** Connection security, PWA install and completion-alert controls. */
+function MobileAppCard() {
+  const pwa = usePwa();
+  const {
+    notifyEnabled,
+    setNotifyEnabled,
+    notificationSupported,
+    notificationPermission,
+    requestNotificationPermission,
+    testNotification,
+  } = useStudioState();
+
+  const toggleNotifications = async (enabled: boolean) => {
+    if (!enabled) {
+      setNotifyEnabled(false);
+      return;
+    }
+    if (notificationPermission === "default") {
+      const result = await requestNotificationPermission();
+      if (result !== "granted") {
+        setNotifyEnabled(false);
+        return;
+      }
+    }
+    setNotifyEnabled(true);
+  };
+
+  const secure = pwa.isSecureContext;
+
+  return (
+    <section className="card mobile-app-card">
+      <h2>Mobile app &amp; connection</h2>
+      <div className="kv-list">
+        <div>
+          <span>Connection</span>
+          <strong>
+            {secure ? (
+              <span className="success-text">Secure context (HTTPS / localhost)</span>
+            ) : (
+              <span className="warn-text">Non-secure HTTP (LAN)</span>
+            )}
+          </strong>
+        </div>
+        <div>
+          <span>App state</span>
+          <strong>
+            {pwa.isStandalone ? (
+              <span className="success-text">Installed standalone app</span>
+            ) : (
+              "Running in browser tab"
+            )}
+          </strong>
+        </div>
+        <div>
+          <span>Service worker</span>
+          <strong>
+            {pwa.swUpdateAvailable ? (
+              <button type="button" className="btn btn-primary btn-sm" onClick={pwa.applySwUpdate}>
+                Update available — apply now
+              </button>
+            ) : secure ? (
+              "Active (app shell cached for offline use)"
+            ) : (
+              "Unavailable over plain HTTP"
+            )}
+          </strong>
+        </div>
+      </div>
+
+      {!secure && (
+        <Notice kind="info" title="Tip:">
+          Over plain <span className="mono">http://192.168.x.x</span> browsers block 1-tap install, microphone
+          recording and notifications. For zero-warning trusted HTTPS run{" "}
+          <span className="mono">tailscale serve --bg 8000</span> (recommended) or{" "}
+          <span className="mono">./start.sh --lan --https</span> on the laptop, then reopen the printed URL.
+        </Notice>
+      )}
+
+      <div className="actions-row">
+        {!pwa.isStandalone && (
+          <button type="button" className="btn btn-secondary btn-sm" onClick={pwa.openInstallPrompt}>
+            {pwa.canNativeInstall ? "Install app" : "View install instructions"}
+          </button>
+        )}
+        <a className="btn btn-ghost btn-sm" href="/docs" target="_blank" rel="noopener noreferrer">
+          API docs ↗
+        </a>
+      </div>
+
+      <div className="notify-row">
+        <label className="checkbox">
+          <input
+            type="checkbox"
+            checked={notifyEnabled}
+            disabled={!notificationSupported}
+            onChange={(e) => void toggleNotifications(e.target.checked)}
+          />
+          <span>
+            Notify when speech is ready
+            {!notificationSupported && <span className="dim"> (unsupported browser / insecure origin)</span>}
+            {notificationSupported && notificationPermission === "denied" && (
+              <span className="dim"> (notifications are blocked in browser settings)</span>
+            )}
+          </span>
+        </label>
+        {notificationSupported && notificationPermission === "granted" && (
+          <button type="button" className="btn btn-ghost btn-sm" onClick={testNotification}>
+            Test notification
+          </button>
+        )}
+        {notificationSupported && notificationPermission === "default" && (
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => void requestNotificationPermission()}
+          >
+            Enable notifications
+          </button>
+        )}
+      </div>
+    </section>
+  );
 }
 
 export default function System() {
@@ -84,6 +210,21 @@ export default function System() {
     }
   };
 
+  const setDefaultModel = async (modelId: string) => {
+    setError("");
+    setNotice("");
+    setBusy(`default:${modelId}`);
+    try {
+      await apiPost<{ ok: boolean; default_base_model: string }>("/api/system/default-base-model", { model_id: modelId });
+      setNotice(`${modelId} is now the default cloning engine for new generations and new dialogue projects.`);
+      await refresh();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy("");
+    }
+  };
+
   if (!status) {
     return <div className="page">{error ? <Notice kind="error">{error}</Notice> : <Spinner label="Loading system status…" />}</div>;
   }
@@ -108,6 +249,8 @@ export default function System() {
       {error && <Notice kind="error">{error}</Notice>}
       {notice && <Notice kind="success">{notice}</Notice>}
       {worker.warning && <Notice kind="warn" title="Worker note:">{worker.warning}</Notice>}
+
+      <MobileAppCard />
 
       <div className="sys-grid">
         <section className="card">
@@ -165,14 +308,19 @@ export default function System() {
               <div className={`model-card ${isLoaded ? "model-loaded" : ""}`} key={m.id}>
                 <div className="card-head-row">
                   <h3>{m.label}</h3>
-                  {isLoaded ? <span className="badge badge-ok">loaded in RAM</span> : m.installed ? <span className="badge badge-accent">installed</span> : <span className="badge badge-warn">not installed</span>}
+                  <span>
+                    {isLoaded ? <span className="badge badge-ok">loaded in RAM</span> : m.installed ? <span className="badge badge-accent">installed</span> : <span className="badge badge-warn">not installed</span>}
+                    {m.is_default && <span className="badge badge-ok">default engine</span>}
+                    {m.backend === "voxcpm" && <span className="badge badge-accent">voxcpm engine</span>}
+                    {m.experimental && <span className="badge badge-warn">experimental</span>}
+                  </span>
                 </div>
                 <p className="small">{m.description}</p>
                 <div className="model-facts small">
                   <span>Size {m.size}</span>
-                  <span>~{mbToGb(m.approx_download_mb * 1024)} download</span>
+                  <span>~{mbToGb(m.approx_download_mb)} download</span>
                   <span>~{m.approx_ram_gb} GB RAM</span>
-                  <span>RTF ~{m.approx_rtf}×</span>
+                  <span>{m.approx_rtf == null ? "RTF not benchmarked yet" : `RTF ~${m.approx_rtf}×`}</span>
                   <span>{m.supports_clone ? "voice cloning" : "no cloning"}</span>
                   <span>{m.supports_instruct ? "real instructions" : "no instruction channel"}</span>
                 </div>
@@ -183,14 +331,30 @@ export default function System() {
                     <code>scripts/download_models.py --models {m.id}</code>
                   </div>
                 )}
+                {m.installed && m.available === false && (
+                  <div className="cmd-box">
+                    <span className="dim small">Engine package missing — install with:</span>
+                    <code>scripts/install.sh --voxcpm</code>
+                  </div>
+                )}
                 <div className="actions-row">
                   {isLoaded ? (
                     <button className="btn btn-secondary btn-sm" onClick={() => modelAction(m.id, "unload")} disabled={busy !== "" || busyQueue}>
                       {isBusy ? "Unloading…" : "Unload"}
                     </button>
                   ) : (
-                    <button className="btn btn-primary btn-sm" onClick={() => modelAction(m.id, "load")} disabled={!m.installed || busy !== "" || busyQueue}>
+                    <button className="btn btn-primary btn-sm" onClick={() => modelAction(m.id, "load")} disabled={!m.installed || m.available === false || busy !== "" || busyQueue}>
                       {isBusy ? "Loading into RAM…" : "Load into RAM"}
+                    </button>
+                  )}
+                  {m.kind === "base" && !m.is_default && (
+                    <button
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => setDefaultModel(m.id)}
+                      disabled={!m.installed || m.available === false || busy !== "" || busyQueue}
+                      title="Use this engine by default for new generations and new dialogue projects"
+                    >
+                      {busy === `default:${m.id}` ? "Saving…" : "Make default engine"}
                     </button>
                   )}
                   {busyQueue && <span className="dim small">Wait for the queue to finish before changing models.</span>}

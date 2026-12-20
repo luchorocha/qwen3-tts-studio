@@ -46,6 +46,29 @@ The app's `start.sh` sets `HF_HUB_OFFLINE=1`, `TRANSFORMERS_OFFLINE=1`, `HF_DATA
 must happen through `scripts/download_models.py` without those flags. Verify with
 `.venv/bin/python scripts/download_models.py --list` and `--check`.
 
+### `Model VoxCPM2 is not installed`
+VoxCPM2 is the optional second engine (not a Qwen model). Download its weights once:
+
+```bash
+env -u HF_HUB_OFFLINE -u TRANSFORMERS_OFFLINE .venv/bin/python scripts/download_models.py --models VoxCPM2
+```
+
+### `Model VoxCPM2 needs the 'voxcpm' engine package`
+The weights are present but the Python package is missing (for example after `./scripts/install.sh --no-voxcpm`
+or a recreated `.venv`):
+
+```bash
+./scripts/install.sh --voxcpm     # installs voxcpm==2.0.3 with --no-deps
+```
+
+Then restart the app. Only the core generation dependencies are installed; the package's heavy extras (Gradio,
+ModelScope, datasets, funasr) are deliberately skipped.
+
+### `~/.local/share/qwen3-tts/models/VoxCPM2/config.json` was modified
+Expected and intentional. The checkpoint ships as `bfloat16`, which this CPU only emulates; on the first load the
+worker rewrites `dtype` to `float32` (and `device` to `cpu`) so CPU runs are fast and stable. Re-downloading the
+weights resets the file, and the loader will patch it again. On CUDA the loader writes `bfloat16` back.
+
 ### Download interrupted / partial directory
 Re-run `scripts/download_models.py --models <id>`. It checks for `config.json` + `model.safetensors` and
 resumes/re-downloads as needed. If a directory is corrupt, delete
@@ -62,9 +85,9 @@ job; you rarely need to load a model manually.
 
 ### Worker says `Inference worker exited unexpectedly`
 Check `data/logs/worker.log` (or System → Worker log). The scheduler restarts the worker on the next job.
-Common causes: OOM kill (1.7B models need ~11.7 GB peak RSS; 0.6B ~7.6 GB peak), or a missing/corrupt model
-file. Free memory and retry, or stay on `0.6B-Base`. If a stale worker process remains, stop the app
-(Ctrl+C) and check `ps -ef | grep worker.main`.
+Common causes: OOM kill (1.7B models need ~11.7 GB peak RSS; 0.6B ~7.6 GB peak; VoxCPM2 ~15.2 GB peak), or a
+missing/corrupt model file. Free memory and retry, or stay on `0.6B-Base`. If a stale worker process remains, stop
+the app (Ctrl+C) and check `ps -ef | grep worker.main`.
 
 ### Why not GPU/ROCm?
 The target laptop has an AMD iGPU (`gfx90c`, 8 CUs). Installed PyTorch ROCm wheels detect the device but
@@ -81,6 +104,12 @@ text and thread count. To speed up: use the default 0.6B Base model; set `QWEN_T
 (on the 8-core/16-thread Ryzen 7 7730U, 8 threads was faster than 16 in benchmarks); keep lines short
 (Qwen3-TTS quality and speed are best for ~2–8 s clips; split long text into dialogue lines); avoid
 concurrent heavy CPU work.
+
+### VoxCPM2 generations are much slower / the machine feels loaded
+Expected: VoxCPM2 (2.29B) measures roughly **8–14× real time** on this CPU versus ~6× for the Qwen 0.6B Base
+model, and peaks around **15.2 GB RSS** (bfloat16 would use ~11 GB but is slower here). Model load alone takes
+~35 s the first time. Use it when you want 48 kHz output or real style control on cloned speech; otherwise stay
+on the Qwen Base models. Only one model is ever resident, so switching back frees the memory.
 
 ### RAM usage keeps growing / switching models seems heavy
 The worker unloads the previous model before loading the next, runs `gc.collect()` + `malloc_trim(0)` to

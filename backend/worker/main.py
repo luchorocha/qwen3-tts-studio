@@ -18,6 +18,11 @@ if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
 from app.config import DEVICE, MODELS_DIR, THREADS, ensure_dirs  # noqa: E402
+from app.config import MODEL_REGISTRY  # noqa: E402
+
+
+def _backend_for(model_id: str) -> str:
+    return (MODEL_REGISTRY.get(model_id) or {}).get("backend", "qwen3_tts")
 
 
 class FakeEngine:
@@ -25,6 +30,7 @@ class FakeEngine:
 
     def __init__(self) -> None:
         self.loaded_model: str | None = None
+        self.backend: str | None = None
         self.device = "cpu"
         self.dtype_name = "fake"
         self.threads = THREADS
@@ -32,6 +38,7 @@ class FakeEngine:
     def status(self) -> dict:
         return {
             "loaded_model": self.loaded_model,
+            "backend": self.backend,
             "device": "cpu",
             "dtype": "fake",
             "threads": THREADS,
@@ -45,10 +52,19 @@ class FakeEngine:
         already = self.loaded_model == model_id
         time.sleep(0.05)
         self.loaded_model = model_id
-        return {"model_id": model_id, "already_loaded": already, "load_ms": 50.0 if not already else 0.0, "device": "cpu", "dtype": "fake"}
+        self.backend = _backend_for(model_id)
+        return {
+            "model_id": model_id,
+            "already_loaded": already,
+            "load_ms": 50.0 if not already else 0.0,
+            "backend": self.backend,
+            "device": "cpu",
+            "dtype": "fake",
+        }
 
     def unload_model(self) -> dict:
         self.loaded_model = None
+        self.backend = None
         return self.status()
 
     def _generate(self, payload: dict, emit) -> dict:
@@ -89,6 +105,7 @@ class FakeEngine:
             "rss_mb": 0.0,
             "prompt_cache_hit": False,
             "model_id": model_id,
+            "backend": self.backend,
             "device": "cpu",
             "threads": THREADS,
             "fake": True,

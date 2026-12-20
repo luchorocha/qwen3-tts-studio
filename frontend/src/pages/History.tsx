@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { apiDelete, apiGet, apiPost, errorMessage } from "../api";
-import { AudioPlayer, EmptyState, formatDate, formatMs, formatSeconds, Notice, ProgressBar, Spinner, StatusPill } from "../components/Common";
+import { AudioPlayer, EmptyState, formatDate, formatMs, formatSeconds, Notice, ProgressBar, Spinner, StatusPill, useConfirm } from "../components/Common";
+import { useStudioState } from "../context/StudioStateContext";
 import type { Generation } from "../types";
 
 export default function History() {
@@ -12,6 +13,8 @@ export default function History() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState("");
+  const confirm = useConfirm();
+  const { trackGeneration } = useStudioState();
 
   const refresh = async () => {
     try {
@@ -46,7 +49,8 @@ export default function History() {
     setError("");
     setBusyId(g.id);
     try {
-      await apiPost(`/api/generations/${g.id}/regenerate`);
+      const next = await apiPost<Generation>(`/api/generations/${g.id}/regenerate`);
+      if (next?.id) trackGeneration(next);
       await refresh();
     } catch (e) {
       setError(errorMessage(e));
@@ -56,7 +60,13 @@ export default function History() {
   };
 
   const remove = async (g: Generation) => {
-    if (!window.confirm("Delete this generation and its audio file?")) return;
+    const ok = await confirm({
+      title: "Delete this take?",
+      message: "The generation and its audio file are removed permanently.",
+      confirmLabel: "Delete",
+      danger: true,
+    });
+    if (!ok) return;
     setError("");
     try {
       await apiDelete(`/api/generations/${g.id}`);
@@ -136,7 +146,11 @@ export default function History() {
                 {g.status === "error" && <Notice kind="error" title="Failed:">{g.error || "Unknown error"}</Notice>}
                 {g.status === "done" && (
                   <>
-                    <AudioPlayer src={g.audio_url || ""} />
+                    <AudioPlayer
+                      src={g.audio_url || ""}
+                      title={g.text.slice(0, 60)}
+                      linkTo={g.project_id ? `/dialogues/${g.project_id}` : "/history"}
+                    />
                     <div className="metrics-line dim small">
                       <span>dur {formatSeconds(g.duration_sec)}</span>
                       <span>total {formatMs(g.total_ms)}</span>

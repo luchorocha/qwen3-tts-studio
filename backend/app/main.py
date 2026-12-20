@@ -53,6 +53,9 @@ def create_app() -> FastAPI:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["http://localhost:5173", "http://127.0.0.1:5173", "http://localhost:8000", "http://127.0.0.1:8000"],
+        # Dev servers on LAN addresses (./start.sh --lan, Vite --host) plus
+        # Tailscale MagicDNS names.  Arbitrary public origins stay rejected.
+        allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[0-1])\.\d+\.\d+|[\w.-]+\.(local|ts\.net))(:\d+)?$",
         allow_credentials=False,
         allow_methods=["*"],
         allow_headers=["*"],
@@ -75,12 +78,35 @@ def create_app() -> FastAPI:
             try:
                 candidate.relative_to(FRONTEND_DIST.resolve())
                 if full_path and candidate.is_file():
+                    name = candidate.name
+                    if name == "sw.js":
+                        # Service workers must never be cached, otherwise
+                        # rebuilds keep serving the old app shell.
+                        return FileResponse(
+                            str(candidate),
+                            media_type="application/javascript",
+                            headers={
+                                "Cache-Control": "no-cache, no-store, must-revalidate",
+                                "Service-Worker-Allowed": "/",
+                            },
+                        )
+                    if name == "manifest.webmanifest":
+                        return FileResponse(
+                            str(candidate),
+                            media_type="application/manifest+json",
+                            headers={"Cache-Control": "no-cache"},
+                        )
+                    if name == "index.html":
+                        return FileResponse(
+                            str(candidate),
+                            headers={"Cache-Control": "no-cache"},
+                        )
                     return FileResponse(str(candidate))
             except Exception:
                 pass
             index = FRONTEND_DIST / "index.html"
             if index.is_file():
-                return FileResponse(str(index))
+                return FileResponse(str(index), headers={"Cache-Control": "no-cache"})
         return JSONResponse(
             status_code=200,
             content={

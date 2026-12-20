@@ -49,6 +49,10 @@ def print_table() -> None:
         flags = []
         if meta.get("default"):
             flags.append("default")
+        if meta.get("backend", "qwen3_tts") != "qwen3_tts":
+            flags.append(meta["backend"])
+        if meta.get("experimental"):
+            flags.append("experimental")
         if meta.get("supports_clone"):
             flags.append("clone")
         if meta.get("supports_instruct"):
