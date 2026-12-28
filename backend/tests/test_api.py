@@ -312,10 +312,13 @@ def test_history_replay_and_voice_change(client, dialogue):
     assert client.patch(f"/api/lines/{lid}", json={"text": "Edited"}).status_code == 200
     current = wait_generation(client, client.post(generate).json()["id"])
     replay = client.post(f"/api/generations/{original['id']}/regenerate").json()
+    assert replay["kind"] == "single"
     assert replay["line_id"] is None and replay["project_id"] is None
     assert replay["text"] == "Original"
     assert wait_generation(client, replay["id"])["status"] == "done"
     assert db.get_line(lid)["current_generation_id"] == current["id"]
+    line_history = client.get("/api/generations?kind=line&limit=100").json()["items"]
+    assert replay["id"] not in {g["id"] for g in line_history}
     assert client.post(combine, json={}).json()["manifest"]["lines"][0]["text"] == "Edited"
 
     patch = f"/api/characters/{cid}"

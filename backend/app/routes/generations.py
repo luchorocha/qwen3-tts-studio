@@ -133,7 +133,9 @@ def regenerate(gen_id: str) -> dict:
             delivery=old.get("delivery") or "",
             params=json.loads(old.get("params_json") or "{}"),
             seed=old.get("seed"),
-            kind=old.get("kind") or "single",
+            # History replays are standalone takes. Dialogue-line audio is
+            # replaced through the dialogue editor, never by an orphaned line job.
+            kind="single",
         )
     except ValidationError as exc:
         raise HTTPException(400, str(exc))
