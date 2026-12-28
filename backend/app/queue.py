@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
 from pathlib import Path
 
 from . import db
@@ -11,6 +12,11 @@ from .config import DATA_DIR
 from .worker_client import WorkerClient, WorkerError
 
 logger = logging.getLogger("qwen3-tts-studio.queue")
+
+# Abort a generation when the worker emits no progress for this long. Long
+# generations are fine as long as the engine keeps reporting token progress;
+# this only catches a hung worker that would otherwise stall the queue forever.
+GENERATION_INACTIVITY_TIMEOUT = float(os.environ.get("QWEN_TTS_GENERATION_TIMEOUT", "900"))
 
 
 class Scheduler:
@@ -132,7 +138,10 @@ class Scheduler:
                     "output_path": str(out_abs),
                 }
             data = await self.worker.request(
-                cmd, payload, progress_cb=self._make_progress_cb(gen_id, line_id)
+                cmd,
+                payload,
+                progress_cb=self._make_progress_cb(gen_id, line_id),
+                inactivity_timeout=GENERATION_INACTIVITY_TIMEOUT,
             )
             done_fields = {
                 "status": "done",
