@@ -90,6 +90,42 @@ def test_normalize_reference_and_concat(tmp_path, sample_audio):
         normalize_reference(bad, tmp_path / "out.wav")
 
 
+def test_normalize_reference_times_out(tmp_path, monkeypatch):
+    import subprocess
+
+    from app import audio
+
+    seen = {}
+
+    def fake_run(cmd, **kwargs):
+        seen["timeout"] = kwargs.get("timeout")
+        raise subprocess.TimeoutExpired(cmd, kwargs.get("timeout"))
+
+    monkeypatch.setattr(audio.subprocess, "run", fake_run)
+    dst = tmp_path / "out.wav"
+    with pytest.raises(AudioError, match="timed out"):
+        normalize_reference(tmp_path / "in.wav", dst)
+    assert seen["timeout"] == audio.FFMPEG_TIMEOUT_SEC
+    assert not dst.exists()
+
+
+def test_normalize_reference_clamps_oversized_audio(tmp_path):
+    import subprocess
+
+    src = tmp_path / "long.wav"
+    subprocess.run(
+        [
+            "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+            "-f", "lavfi", "-i", "anullsrc=r=8000:cl=mono", "-t", "130",
+            "-c:a", "pcm_s16le", str(src),
+        ],
+        check=True,
+    )
+    duration, sr = normalize_reference(src, tmp_path / "long_norm.wav")
+    assert sr == 24000
+    assert 120 < duration <= 125.5
+
+
 def test_concat_with_silence_and_zip(tmp_path, sample_audio):
     combined = tmp_path / "combined.wav"
     silence = 0.5

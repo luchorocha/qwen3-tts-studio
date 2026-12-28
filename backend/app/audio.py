@@ -12,11 +12,28 @@ from pathlib import Path
 import numpy as np
 import soundfile as sf
 
+from .config import MAX_REFERENCE_SECONDS
+
 SAMPLE_RATE = 24000
+FFMPEG_TIMEOUT_SEC = 120
 
 
 class AudioError(Exception):
     pass
+
+
+def _run_ffmpeg(cmd: list[str], action: str) -> subprocess.CompletedProcess[str]:
+    try:
+        proc = subprocess.run(
+            cmd, capture_output=True, text=True, timeout=FFMPEG_TIMEOUT_SEC
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise AudioError(
+            f"FFmpeg timed out after {FFMPEG_TIMEOUT_SEC}s while trying to {action}"
+        ) from exc
+    if proc.returncode != 0:
+        raise AudioError(f"FFmpeg could not {action}: {proc.stderr.strip()[:400]}")
+    return proc
 
 
 def safe_filename(name: str, fallback: str = "audio") -> str:
@@ -26,17 +43,26 @@ def safe_filename(name: str, fallback: str = "audio") -> str:
 
 
 def normalize_reference(src: Path, dst: Path) -> tuple[float, int]:
-    """Convert any uploaded recording to mono 24 kHz PCM16 WAV via FFmpeg."""
+    """Convert any uploaded recording to mono 24 kHz PCM16 WAV via FFmpeg.
+
+    Output is clamped just past the upload duration limit so oversized files
+    are rejected after a bounded conversion instead of being fully decoded.
+    """
     dst.parent.mkdir(parents=True, exist_ok=True)
     cmd = [
         "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
         "-i", str(src),
+        "-t", str(MAX_REFERENCE_SECONDS + 5),
         "-vn", "-ac", "1", "-ar", str(SAMPLE_RATE),
         "-c:a", "pcm_s16le", str(dst),
     ]
-    proc = subprocess.run(cmd, capture_output=True, text=True)
-    if proc.returncode != 0 or not dst.exists():
-        raise AudioError(f"FFmpeg could not decode the audio file: {proc.stderr.strip()[:400]}")
+    try:
+        _run_ffmpeg(cmd, "decode the audio file")
+    except AudioError:
+        dst.unlink(missing_ok=True)
+        raise
+    if not dst.exists():
+        raise AudioError("FFmpeg did not produce output audio")
     try:
         info = sf.info(str(dst))
     except Exception as exc:  # pragma: no cover - defensive
@@ -62,9 +88,11 @@ def read_mono(path: Path, target_sr: int = SAMPLE_RATE) -> tuple[np.ndarray, int
             "ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", str(path),
             "-ac", "1", "-ar", str(target_sr), "-c:a", "pcm_f32le", str(tmp),
         ]
-        proc = subprocess.run(cmd, capture_output=True, text=True)
-        if proc.returncode != 0:
-            raise AudioError(f"FFmpeg resample failed: {proc.stderr.strip()[:300]}")
+        try:
+            _run_ffmpeg(cmd, "resample the audio")
+        except AudioError:
+            tmp.unlink(missing_ok=True)
+            raise
         data, sr = sf.read(str(tmp), dtype="float32", always_2d=False)
         tmp.unlink(missing_ok=True)
     return np.asarray(data, dtype=np.float32), int(target_sr)

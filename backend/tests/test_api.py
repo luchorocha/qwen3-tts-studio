@@ -119,6 +119,44 @@ def test_voice_library_and_reference_selection(client, sample_audio):
     assert r.status_code in (400, 422)
 
 
+def test_reference_upload_does_not_block_event_loop(client, sample_audio, monkeypatch):
+    import threading
+
+    from app.routes import voices as voices_routes
+
+    real_normalize = voices_routes.normalize_reference
+    started = threading.Event()
+
+    def slow_normalize(src, dst):
+        started.set()
+        time.sleep(1.0)
+        return real_normalize(src, dst)
+
+    monkeypatch.setattr(voices_routes, "normalize_reference", slow_normalize)
+    result = {}
+
+    def upload():
+        with open(sample_audio, "rb") as fh:
+            result["response"] = client.post(
+                "/api/voices",
+                data={"name": "Slow Upload"},
+                files={"file": ("slow.wav", fh, "audio/wav")},
+            )
+
+    thread = threading.Thread(target=upload)
+    thread.start()
+    try:
+        assert started.wait(5), "normalize_reference did not start"
+        started_at = time.monotonic()
+        health = client.get("/api/health")
+        elapsed = time.monotonic() - started_at
+    finally:
+        thread.join(15)
+    assert health.status_code == 200
+    assert elapsed < 0.6, f"event loop blocked {elapsed:.2f}s during reference normalization"
+    assert result["response"].status_code == 201
+
+
 def test_custom_voice_generation_applies_instruction(client):
     r = client.post(
         "/api/generations",

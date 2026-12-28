@@ -1,6 +1,7 @@
 """Voice library endpoints: voice profiles and reference recordings."""
 from __future__ import annotations
 
+import asyncio
 import shutil
 from pathlib import Path
 
@@ -11,7 +12,14 @@ from pydantic import BaseModel
 from ..api_docs import binary_responses
 from .. import db
 from ..audio import AudioError, normalize_reference, safe_filename
-from ..config import ALLOWED_AUDIO_EXTENSIONS, DATA_DIR, MAX_UPLOAD_BYTES, SUPPORTED_LANGUAGES
+from ..config import (
+    ALLOWED_AUDIO_EXTENSIONS,
+    DATA_DIR,
+    MAX_REFERENCE_SECONDS,
+    MAX_UPLOAD_BYTES,
+    MIN_REFERENCE_SECONDS,
+    SUPPORTED_LANGUAGES,
+)
 from ..serializers import serialize_reference, serialize_voice
 from ..validation import ValidationError, parse_bool
 
@@ -57,7 +65,7 @@ async def process_reference(
     wav_path = voice_dir / "refs" / f"{ref_id}.wav"
     try:
         await _save_upload(upload, original_path)
-        duration, sr = normalize_reference(original_path, wav_path)
+        duration, sr = await asyncio.to_thread(normalize_reference, original_path, wav_path)
     except HTTPException:
         original_path.unlink(missing_ok=True)
         wav_path.unlink(missing_ok=True)
@@ -70,14 +78,20 @@ async def process_reference(
         original_path.unlink(missing_ok=True)
         wav_path.unlink(missing_ok=True)
         raise HTTPException(400, f"Could not process audio: {exc}")
-    if duration < 0.5:
+    if duration < MIN_REFERENCE_SECONDS:
         original_path.unlink(missing_ok=True)
         wav_path.unlink(missing_ok=True)
-        raise HTTPException(400, "Reference recording is too short (minimum 0.5 s; 3–15 s recommended).")
-    if duration > 120:
+        raise HTTPException(
+            400,
+            f"Reference recording is too short (minimum {MIN_REFERENCE_SECONDS:g} s; 3–15 s recommended).",
+        )
+    if duration > MAX_REFERENCE_SECONDS:
         original_path.unlink(missing_ok=True)
         wav_path.unlink(missing_ok=True)
-        raise HTTPException(400, "Reference recording is too long (maximum 120 s; 3–15 s recommended).")
+        raise HTTPException(
+            400,
+            f"Reference recording is too long (maximum {MAX_REFERENCE_SECONDS:g} s; 3–15 s recommended).",
+        )
     try:
         ref = db.create_reference(
             voice_id,

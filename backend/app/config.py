@@ -162,6 +162,8 @@ PARAM_LIMITS = {
 
 MAX_TEXT_CHARS = 800
 MAX_UPLOAD_BYTES = 100 * 1024 * 1024
+MIN_REFERENCE_SECONDS = 0.5
+MAX_REFERENCE_SECONDS = 120
 ALLOWED_AUDIO_EXTENSIONS = {".wav", ".mp3", ".m4a", ".flac", ".ogg", ".webm", ".aac", ".opus"}
 
 
