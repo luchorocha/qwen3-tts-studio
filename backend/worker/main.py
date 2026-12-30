@@ -34,6 +34,7 @@ class FakeEngine:
         self.device = "cpu"
         self.dtype_name = "fake"
         self.threads = THREADS
+        self.stt_model_id: str | None = None
 
     def status(self) -> dict:
         return {
@@ -46,6 +47,69 @@ class FakeEngine:
             "peak_rss_mb": 0.0,
             "warning": "FAKE ENGINE enabled (QWEN_TTS_FAKE_ENGINE=1)",
             "fake": True,
+            "stt_loaded_model": self.stt_model_id,
+        }
+
+    def transcribe(self, payload: dict, emit) -> dict:
+        """Deterministic fake transcription: evenly spaced pseudo-words over
+        the clip duration, in the requested (or Spanish) language."""
+        import soundfile as sf
+
+        self.stt_model_id = payload.get("model_id") or "faster-whisper-small"
+        if self.loaded_model is not None:
+            self.loaded_model = None
+        info = sf.info(str(payload["audio_path"]))
+        duration = float(info.frames / info.samplerate) if info.samplerate else 0.0
+        vocab = ["esto", "es", "una", "prueba", "de", "transcripción", "automática", "con", "marcas", "de", "tiempo"]
+        provided_text = (payload.get("provided_text") or "").strip()
+        words: list[dict] = []
+        if payload.get("word_timestamps", True):
+            if provided_text:
+                tokens = provided_text.split()
+                span = (duration / len(tokens)) if tokens and duration > 0 else 0.45
+                for i, tok in enumerate(tokens):
+                    start = i * span
+                    words.append({
+                        "word": tok,
+                        "start": round(start, 3),
+                        "end": round(min(start + span * 0.8, duration), 3),
+                        "probability": 0.99,
+                    })
+            else:
+                count = max(1, int(duration / 0.45)) if duration > 0 else 1
+                for i in range(count):
+                    start = i * 0.45
+                    words.append({
+                        "word": vocab[i % len(vocab)],
+                        "start": round(start, 3),
+                        "end": round(min(start + 0.35, duration), 3),
+                        "probability": 0.99,
+                    })
+        segments: list[dict] = []
+        for i in range(0, len(words), 4):
+            chunk = words[i:i + 4]
+            segments.append({
+                "start": chunk[0]["start"],
+                "end": chunk[-1]["end"],
+                "text": " ".join(w["word"] for w in chunk),
+                "words": chunk,
+            })
+        emit({"stage": "transcribing", "progress": 0.5})
+        time.sleep(0.05)
+        emit({"stage": "done", "progress": 1.0})
+        return {
+            "text": provided_text or (" ".join(w["word"] for w in words) if words else " ".join(vocab[:4])),
+            "alignment_mode": "forced" if provided_text else "recognition",
+            "provided_text": provided_text or None,
+            "language": payload.get("language") or "es",
+            "language_probability": 0.99,
+            "duration_sec": round(duration, 3),
+            "segments": segments,
+            "model_id": self.stt_model_id,
+            "already_loaded": False,
+            "load_ms": 0.0,
+            "transcribe_ms": 50.0,
+            "peak_rss_mb": 0.0,
         }
 
     def load_model(self, model_id: str) -> dict:
@@ -137,7 +201,12 @@ def main() -> None:
 
         fake = os.environ.get("QWEN_TTS_FAKE_ENGINE", "0") == "1"
         engine = FakeEngine() if fake else Engine(MODELS_DIR, DEVICE, THREADS)
-        send({"type": "ready", "data": engine.status()})
+        stt_engine = None
+        if not fake:
+            from worker.stt import STTEngine
+
+            stt_engine = STTEngine(MODELS_DIR, THREADS)
+        send({"type": "ready", "data": {**engine.status(), "stt_loaded_model": None}})
     except Exception as exc:  # pragma: no cover
         send({"type": "fatal", "error": f"Worker failed to start: {exc}", "traceback": traceback.format_exc()})
         return
@@ -157,15 +226,40 @@ def main() -> None:
         def emit(data: dict) -> None:
             send({"type": "progress", "id": req_id, **data})
 
+        def status_with_stt() -> dict:
+            data = engine.status()
+            current_stt = (
+                stt_engine.model_id if stt_engine is not None
+                else getattr(engine, "stt_model_id", None)
+            )
+            return {**data, "stt_loaded_model": current_stt}
+
         try:
             if cmd == "ping":
-                data = {"pong": True, "status": engine.status()}
+                data = {"pong": True, "status": status_with_stt()}
             elif cmd == "status":
-                data = engine.status()
+                data = status_with_stt()
             elif cmd == "load_model":
+                # Loading a TTS model frees the STT model (one heavy family
+                # in RAM at a time), and vice versa in `transcribe` below.
+                if stt_engine is not None:
+                    stt_engine.unload()
                 data = engine.load_model(payload["model_id"])
             elif cmd == "unload_model":
                 data = engine.unload_model()
+            elif cmd == "transcribe":
+                # Free the TTS model first so RAM never holds both families;
+                # the next generation reloads its model on demand.
+                engine.unload_model()
+                if fake:
+                    data = engine.transcribe(payload, emit)
+                else:
+                    data = stt_engine.transcribe(payload, emit)
+                data["stt_loaded_model"] = data.get("model_id")
+            elif cmd == "unload_stt_model":
+                data = stt_engine.unload() if stt_engine is not None else {"stt_loaded_model": None, "ok": True}
+                if fake:
+                    engine.stt_model_id = None
             elif cmd == "generate_clone":
                 data = engine.generate_clone(payload, emit)
             elif cmd == "generate_custom":

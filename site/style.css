@@ -90,3 +90,13 @@ a,button,select{touch-action:manipulation}
 .install-layout{grid-template-columns:minmax(0,1fr)}
 .first-run,.install-steps{grid-area:auto}
 }
+.stt{display:grid;grid-template-columns:1fr 1fr;gap:5%;align-items:start}
+.stt-demo{background:var(--surface);border:1px solid var(--rule);border-radius:20px;padding:clamp(20px,3vw,32px);min-width:0}
+.stt-words-demo{font-size:19px;line-height:1.8;color:var(--ink);max-width:none}
+.stt-words-demo span{border-radius:5px;padding:1px 2px}
+.stt-words-demo span:hover{background:var(--rule)}
+.stt-times{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.stt-times span{font:12px ui-monospace,monospace;background:var(--paper);border:1px solid var(--rule);border-radius:16px;padding:5px 10px;color:var(--sub)}
+.stt-times b{color:var(--purple);font-weight:600}
+.stt-note{font-size:13px;margin-top:16px}
+@media(max-width:880px){.stt{grid-template-columns:100%;gap:38px}}

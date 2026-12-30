@@ -63,23 +63,28 @@ def serialize_export(export: dict) -> dict:
     return out
 
 
+def serialize_character(character: dict) -> dict:
+    return dict(character)
+
+
+def serialize_line(line: dict) -> dict:
+    l = dict(line)
+    try:
+        l["params"] = json.loads(line.get("params_json") or "{}")
+    except Exception:
+        l["params"] = {}
+    l.pop("params_json", None)
+    gen = db.get_generation(line["current_generation_id"]) if line.get("current_generation_id") else None
+    l["current_generation"] = serialize_generation(gen) if gen else None
+    l["audio_url"] = l["current_generation"]["audio_url"] if l["current_generation"] else None
+    l["download_url"] = l["current_generation"]["download_url"] if l["current_generation"] else None
+    return l
+
+
 def serialize_project(project: dict) -> dict:
     out = dict(project)
     out.pop("manifest_json", None)
-    out["characters"] = [dict(c) for c in project.get("characters", [])]
+    out["characters"] = [serialize_character(c) for c in project.get("characters", [])]
     out["exports"] = [serialize_export(e) for e in project.get("exports", [])]
-    lines = []
-    for line in project.get("lines", []):
-        l = dict(line)
-        try:
-            l["params"] = json.loads(line.get("params_json") or "{}")
-        except Exception:
-            l["params"] = {}
-        l.pop("params_json", None)
-        gen = db.get_generation(line["current_generation_id"]) if line.get("current_generation_id") else None
-        l["current_generation"] = serialize_generation(gen) if gen else None
-        l["audio_url"] = l["current_generation"]["audio_url"] if l["current_generation"] else None
-        l["download_url"] = l["current_generation"]["download_url"] if l["current_generation"] else None
-        lines.append(l)
-    out["lines"] = lines
+    out["lines"] = [serialize_line(line) for line in project.get("lines", [])]
     return out

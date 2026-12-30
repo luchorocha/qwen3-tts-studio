@@ -115,6 +115,38 @@ generation on every tab, and a toast (plus optional notification) fires when a t
 **Security:** the server has no authentication — keep `--lan` on trusted private networks or Tailscale,
 never port-forward it to the public internet.
 
+## Speech-to-text (optional, local)
+
+An optional **faster-whisper** engine (CTranslate2 int8 on CPU, fully offline after download)
+transcribes audio in the same isolated worker — transcribing unloads the TTS model and the next
+generation reloads it, so only one heavy model family is in RAM at a time.
+
+- **Transcribe page:** record or upload any audio and get the transcript with **precise per-word
+  timestamps** (DTW-aligned), segment list, click-to-seek word highlighting during playback, and
+  TXT/SRT/VTT/JSON export. Languages: Spanish, English, Chinese, Japanese, Korean, German, French,
+  Italian, Portuguese, Russian, or auto-detect.
+- **Forced alignment:** paste the known original transcript and the returned words/timestamps are
+  *your* words verbatim — recognition only supplies the timing (sequence alignment, unmatched words
+  interpolated). Ideal for karaoke/subtitle timing of a known script.
+- **Voices:** per-reference **Transcribe** button recognizes a clip and saves it as the reference
+  transcript; **Align transcript** forced-aligns the saved transcript against the recording.
+- **API:** `POST /api/transcribe`, `POST /api/references/{id}/transcribe` (`save=true`,
+  `align_to_saved_transcript=true`), `POST /api/generations/{id}/transcribe`
+  (`align_to_script=true`) — see [docs/API.md](docs/API.md) and the OpenAPI schema.
+
+Models (installed separately from the TTS registry; `scripts/download_models.py --list` shows state):
+
+| STT model | Download | Use |
+|---|---:|---|
+| `faster-whisper-base` | ~145 MB | Fast drafts for short clips |
+| `faster-whisper-small` (default) | ~480 MB | Recommended: good ES/EN accuracy, ~0.4× real time on this CPU |
+| `faster-whisper-large-v3` | ~3.1 GB | Best accuracy for long recordings/subtitles; slower |
+
+The installer sets this up by default (`faster-whisper==1.2.1`, `ctranslate2==4.9.5`, `av==19.1.0`
+matching the VoxCPM2 optional-package pattern); skip it with `scripts/install.sh --no-stt`, or add it
+later with `.venv/bin/python scripts/download_models.py --models faster-whisper-small` after running
+the installer's STT package step.
+
 ## Public API
 
 Read the [API guide with curl examples](docs/API.md) or download [openapi.json](openapi.json).
@@ -150,6 +182,16 @@ The theme menu in the header defaults to **Auto**, which follows your browser’
 - A typical expressive clone setup: one neutral reference as default, plus whisper/fear/shout takes tagged
   with the matching delivery/emotion. When you request that direction, the tagged take is used as the
   reference (same speaker, different performance).
+- No need to type transcripts by hand: **Transcribe** on a reference recognizes the clip with the local
+  STT model and saves it as the transcript; **Align transcript** forced-aligns the saved transcript.
+
+### Transcribe (speech-to-text)
+- Record (up to 60 s) or upload any audio (max 100 MB / 1 h) and get the transcript with **precise
+  per-word timestamps**, segment list, tap-a-word-to-seek playback highlighting, and TXT/SRT/VTT/JSON export.
+- **Forced alignment:** paste the known original transcript and your exact words get the timestamps
+  (recognition supplies timing only) — ideal for subtitles and karaoke-style playback.
+- Local faster-whisper models (Base/Small/Large-v3), ten languages with auto-detection; runs in the
+  same worker as TTS (serialized, unloads the TTS model). See the STT section below for models/install.
 
 ### Dialogues
 - Projects with a title/description, base model choice, configurable silence between lines and per-character
@@ -296,7 +338,7 @@ docs/                       VALIDATION.md (measured results), TROUBLESHOOTING.md
 ## Testing
 
 ```bash
-cd backend && ../.venv/bin/python -m pytest tests -q     # 9 tests, fake engine, ~5 s
+cd backend && ../.venv/bin/python -m pytest tests -q     # 45 tests, fake engine, ~18 s
 QWEN_TTS_THREADS=8 .venv/bin/python scripts/validate.py  # real models, full matrix, ~10–15 min
 ```
 

@@ -465,6 +465,8 @@ def list_generations(
     voice_id: str | None = None,
     project_id: str | None = None,
     line_id: str | None = None,
+    model_id: str | None = None,
+    q: str | None = None,
 ) -> tuple[list[dict], int]:
     where, vals = [], []
     for key, val in [
@@ -473,10 +475,15 @@ def list_generations(
         ("voice_id", voice_id),
         ("project_id", project_id),
         ("line_id", line_id),
+        ("model_id", model_id),
     ]:
         if val:
             where.append(f"{key}=?")
             vals.append(val)
+    if q:
+        # instr() keeps user input out of LIKE-pattern semantics (%/_).
+        where.append("instr(lower(text), lower(?)) > 0")
+        vals.append(q)
     clause = f"WHERE {' AND '.join(where)}" if where else ""
     with connect() as conn:
         total = conn.execute(f"SELECT COUNT(*) AS c FROM generations {clause}", vals).fetchone()["c"]
@@ -563,6 +570,38 @@ def recover_interrupted() -> list[str]:
             (ts,),
         )
     return interrupted
+
+
+def cancel_generation(gen_id: str) -> dict | None:
+    """Cancel a still-queued generation. Returns None if it does not exist.
+
+    Raises ValueError when the job has already been claimed by the worker
+    (status no longer `queued`) so callers can answer 409. The conditional
+    UPDATE is what makes the cancel/claim race safe: exactly one side wins.
+    """
+    gen = get_generation(gen_id)
+    if not gen:
+        return None
+    if gen["status"] != "queued":
+        raise ValueError(
+            f"Generation is {gen['status']} and can no longer be cancelled"
+            + ("; wait for it to finish, then delete it" if gen["status"] == "generating" else "")
+        )
+    with connect() as conn:
+        cur = conn.execute(
+            "UPDATE generations SET status='error', stage='cancelled', error='Cancelled by user', "
+            "finished_at=? WHERE id=? AND status='queued'",
+            (now_iso(), gen_id),
+        )
+        if not cur.rowcount:
+            raise ValueError("Generation was claimed by the worker before it could be cancelled")
+        if gen.get("line_id"):
+            conn.execute(
+                "UPDATE lines SET current_generation_id=NULL, status='pending', progress=0, stage='idle', "
+                "updated_at=? WHERE id=? AND current_generation_id=?",
+                (now_iso(), gen["line_id"], gen_id),
+            )
+    return get_generation(gen_id)
 
 
 def delete_generation(gen_id: str) -> dict | None:

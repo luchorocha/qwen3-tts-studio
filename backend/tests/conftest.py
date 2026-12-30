@@ -21,13 +21,21 @@ os.environ["QWEN_TTS_FAKE_ENGINE"] = "1"
 os.environ["QWEN_TTS_THREADS"] = "2"
 os.environ["QWEN_TTS_DEVICE"] = "cpu"
 
-from app.config import MODEL_REGISTRY, model_dir  # noqa: E402
+from app.config import MODEL_REGISTRY, STT_MODEL_REGISTRY, model_dir, stt_model_dir  # noqa: E402
 
 for _mid in MODEL_REGISTRY:
     _dir = model_dir(_mid)
     _dir.mkdir(parents=True, exist_ok=True)
     (_dir / "config.json").write_text("{}", encoding="utf-8")
     (_dir / "model.safetensors").write_bytes(b"")
+
+# Dummy STT checkpoints: the fake worker engine never reads them, but the
+# API's installed checks inspect config.json + model.bin presence.
+for _mid in STT_MODEL_REGISTRY:
+    _dir = stt_model_dir(_mid)
+    _dir.mkdir(parents=True, exist_ok=True)
+    (_dir / "config.json").write_text("{}", encoding="utf-8")
+    (_dir / "model.bin").write_bytes(b"")
 
 
 @pytest.fixture(scope="session")

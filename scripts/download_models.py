@@ -22,10 +22,14 @@ sys.path.insert(0, str(ROOT / "backend"))
 
 from app.config import (  # noqa: E402
     DEFAULT_BASE_MODEL,
+    DEFAULT_STT_MODEL,
     MODEL_REGISTRY,
     MODELS_DIR,
+    STT_MODEL_REGISTRY,
     model_dir,
     model_installed,
+    stt_model_dir,
+    stt_model_installed,
 )
 
 
@@ -60,16 +64,33 @@ def print_table() -> None:
         print(
             f"{'yes' if installed else 'no':<10} {size:>9.1f}  {model_id:<38} {meta['kind']:<13} {','.join(flags)}"
         )
+    print()
+    print("Speech-to-text models (faster-whisper / CTranslate2):")
+    print(f"{'installed':<10} {'size_mb':>9}  {'model id':<38} kind          flags")
+    for model_id, meta in STT_MODEL_REGISTRY.items():
+        installed = stt_model_installed(model_id)
+        path = stt_model_dir(model_id)
+        size = dir_size_mb(path) if path.exists() else 0
+        flags = ["default"] if meta.get("default") else []
+        print(f"{'yes' if installed else 'no':<10} {size:>9.1f}  {model_id:<38} {'stt':<13} {','.join(flags)}")
+
+
+def _registry_entry(model_id: str):
+    """(meta, dest_dir, installed) for either registry, or (None, None, False)."""
+    if model_id in MODEL_REGISTRY:
+        return MODEL_REGISTRY[model_id], model_dir(model_id), model_installed(model_id)
+    if model_id in STT_MODEL_REGISTRY:
+        return STT_MODEL_REGISTRY[model_id], stt_model_dir(model_id), stt_model_installed(model_id)
+    return None, None, False
 
 
 def download(model_id: str) -> bool:
-    meta = MODEL_REGISTRY.get(model_id)
+    meta, dest, installed = _registry_entry(model_id)
     if not meta:
         print(f"Unknown model id: {model_id}", file=sys.stderr)
         return False
-    dest = model_dir(model_id)
     dest.mkdir(parents=True, exist_ok=True)
-    if model_installed(model_id):
+    if installed:
         print(f"[ok] {model_id} already installed at {dest} ({dir_size_mb(dest)} MB)")
         return True
     try:
@@ -98,9 +119,11 @@ def download(model_id: str) -> bool:
     except Exception as exc:  # noqa: BLE001
         print(f"[!!] Download failed for {model_id}: {exc}", file=sys.stderr)
         return False
-    if not model_installed(model_id):
+    _meta, _dest, installed = _registry_entry(model_id)
+    if not installed:
         print(
-            f"[!!] Download finished but {dest} does not contain config.json + model.safetensors.",
+            f"[!!] Download finished but {dest} does not contain the expected model files "
+            "(config.json + model.safetensors for TTS, config.json + model.bin for STT).",
             file=sys.stderr,
         )
         return False
@@ -110,8 +133,9 @@ def download(model_id: str) -> bool:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Download Qwen3-TTS models for Qwen3-TTS Studio")
-    parser.add_argument("--models", nargs="+", default=None, help="Model id(s) to download")
-    parser.add_argument("--all-models", action="store_true", help="Download every registered model")
+    parser.add_argument("--models", nargs="+", default=None, help="Model id(s) to download (TTS or STT ids)")
+    parser.add_argument("--all-models", action="store_true", help="Download every registered TTS model (STT models excluded)")
+    parser.add_argument("--stt", action="store_true", help=f"Download the default STT model ({DEFAULT_STT_MODEL})")
     parser.add_argument("--list", action="store_true", help="List registered models and installed state")
     parser.add_argument("--check", action="store_true", help="Exit non-zero if any requested/default model is missing")
     args = parser.parse_args()
@@ -122,14 +146,16 @@ def main() -> int:
 
     if args.check:
         target_ids = args.models or [DEFAULT_BASE_MODEL]
-        missing = [mid for mid in target_ids if mid not in MODEL_REGISTRY or not model_installed(mid)]
+        missing = [mid for mid in target_ids if not _registry_entry(mid)[2]]
         if missing:
             print("Missing models: " + ", ".join(missing), file=sys.stderr)
             return 1
         print("All requested models are installed.")
         return 0
 
-    if args.all_models:
+    if args.stt:
+        targets = [DEFAULT_STT_MODEL]
+    elif args.all_models:
         targets = list(MODEL_REGISTRY.keys())
     elif args.models:
         targets = []

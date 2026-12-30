@@ -6,12 +6,14 @@ import MobileMiniBar from "./MobileMiniBar";
 import ToastRack from "./ToastRack";
 import { ConfirmDialog } from "./Common";
 
-// Exactly 5 primary tabs on mobile (API docs moved into System).
-const NAV_ITEMS = [
+// Exactly 5 primary tabs on mobile (API docs and Transcribe live in the
+// sidebar + System page so the bottom bar stays uncrowded).
+const NAV_ITEMS: { to: string; label: string; icon: string; end?: boolean; sidebarOnly?: boolean }[] = [
   { to: "/", label: "Studio", icon: "◉", end: true },
   { to: "/voices", label: "Voices", icon: "◍" },
   { to: "/dialogues", label: "Dialogues", icon: "◈" },
   { to: "/history", label: "History", icon: "◷" },
+  { to: "/transcribe", label: "Transcribe", icon: "≋", sidebarOnly: true },
   { to: "/system", label: "System", icon: "⚙" },
 ];
 
@@ -124,7 +126,7 @@ export default function Layout() {
           <Outlet />
         </main>
         <nav className="mobile-nav" aria-label="Main navigation">
-          {NAV_ITEMS.map((item) => (
+          {NAV_ITEMS.filter((i) => !i.sidebarOnly).map((item) => (
             <NavLink key={item.to} to={item.to} end={item.end} className={({ isActive }) => `mnav-item${isActive ? " active" : ""}`}>
               <span className="mnav-ico" aria-hidden="true">{item.icon}</span>
               <span className="mnav-label">{item.label}</span>

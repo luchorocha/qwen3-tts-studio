@@ -166,6 +166,67 @@ MIN_REFERENCE_SECONDS = 0.5
 MAX_REFERENCE_SECONDS = 120
 ALLOWED_AUDIO_EXTENSIONS = {".wav", ".mp3", ".m4a", ".flac", ".ogg", ".webm", ".aac", ".opus"}
 
+# ---------------------------------------------------------------------------
+# Speech-to-text (STT) models — optional faster-whisper engine.
+# Registered separately from the TTS MODEL_REGISTRY above: STT models run in
+# the same isolated worker (unloading any TTS model first) but are selected
+# independently via /api/transcribe and never appear as generation models.
+# The faster-whisper/CTranslate2/PyAV packages are installed by
+# scripts/install.sh (skip with --no-stt), mirroring the VoxCPM2 pattern;
+# they are deliberately not in requirements.lock.txt.
+# ---------------------------------------------------------------------------
+
+DEFAULT_STT_MODEL = "faster-whisper-small"
+MAX_STT_DURATION_SEC = 3600
+
+STT_MODEL_REGISTRY: dict[str, dict] = {
+    "faster-whisper-base": {
+        "repo_id": "Systran/faster-whisper-base",
+        "dir_name": "faster-whisper-base",
+        "size": "74M",
+        "approx_download_mb": 145,
+        "approx_ram_gb": 1.0,
+        "default": False,
+        "label": "Base — fastest drafts",
+        "description": "Smallest Whisper. Quick first-pass transcripts for short clips; word timestamps are coarser and Spanish accuracy noticeably below Small/Large.",
+    },
+    "faster-whisper-small": {
+        "repo_id": "Systran/faster-whisper-small",
+        "dir_name": "faster-whisper-small",
+        "size": "244M",
+        "approx_download_mb": 480,
+        "approx_ram_gb": 1.6,
+        "default": True,
+        "label": "Small — recommended default",
+        "description": "Balanced speed/accuracy for reference clips and everyday dictation in Spanish/English and the other supported languages. ~0.4x real time on this CPU (int8).",
+    },
+    "faster-whisper-large-v3": {
+        "repo_id": "Systran/faster-whisper-large-v3",
+        "dir_name": "faster-whisper-large-v3",
+        "size": "1.55B",
+        "approx_download_mb": 3100,
+        "approx_ram_gb": 4.0,
+        "default": False,
+        "label": "Large-v3 — best accuracy (long-form/subtitles)",
+        "description": "Full Whisper large-v3 (CTranslate2 int8). Best Spanish/multilingual accuracy and word timing for long recordings; several times slower than Small on CPU.",
+    },
+}
+
+# Whisper language codes for the app's supported TTS languages. `name` values
+# match SUPPORTED_LANGUAGES so clients can pass either form.
+STT_LANGUAGES: list[dict[str, str]] = [
+    {"code": "es", "name": "Spanish"},
+    {"code": "en", "name": "English"},
+    {"code": "zh", "name": "Chinese"},
+    {"code": "ja", "name": "Japanese"},
+    {"code": "ko", "name": "Korean"},
+    {"code": "de", "name": "German"},
+    {"code": "fr", "name": "French"},
+    {"code": "it", "name": "Italian"},
+    {"code": "pt", "name": "Portuguese"},
+    {"code": "ru", "name": "Russian"},
+]
+
 
 def model_dir(model_id: str) -> Path:
     meta = MODEL_REGISTRY.get(model_id)
@@ -177,6 +238,28 @@ def model_dir(model_id: str) -> Path:
 def model_installed(model_id: str) -> bool:
     path = model_dir(model_id)
     return (path / "config.json").is_file() and (path / "model.safetensors").is_file()
+
+
+def stt_model_dir(model_id: str) -> Path:
+    meta = STT_MODEL_REGISTRY.get(model_id)
+    if not meta:
+        raise KeyError(f"Unknown STT model id: {model_id}")
+    return MODELS_DIR / meta["dir_name"]
+
+
+def stt_model_installed(model_id: str) -> bool:
+    """CTranslate2 faster-whisper checkpoints carry model.bin, not safetensors."""
+    path = stt_model_dir(model_id)
+    return (path / "config.json").is_file() and (path / "model.bin").is_file()
+
+
+def stt_package_available(model_id: str) -> bool:
+    """True when the faster-whisper stack is importable and weights exist."""
+    import importlib.util
+
+    if model_id not in STT_MODEL_REGISTRY or not stt_model_installed(model_id):
+        return False
+    return all(importlib.util.find_spec(name) is not None for name in ("faster_whisper", "ctranslate2", "av"))
 
 
 def engine_package_available(model_id: str) -> bool:

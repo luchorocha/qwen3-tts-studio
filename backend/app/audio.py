@@ -22,14 +22,14 @@ class AudioError(Exception):
     pass
 
 
-def _run_ffmpeg(cmd: list[str], action: str) -> subprocess.CompletedProcess[str]:
+def _run_ffmpeg(cmd: list[str], action: str, timeout: float = FFMPEG_TIMEOUT_SEC) -> subprocess.CompletedProcess[str]:
     try:
         proc = subprocess.run(
-            cmd, capture_output=True, text=True, timeout=FFMPEG_TIMEOUT_SEC
+            cmd, capture_output=True, text=True, timeout=timeout
         )
     except subprocess.TimeoutExpired as exc:
         raise AudioError(
-            f"FFmpeg timed out after {FFMPEG_TIMEOUT_SEC}s while trying to {action}"
+            f"FFmpeg timed out after {timeout:g}s while trying to {action}"
         ) from exc
     if proc.returncode != 0:
         raise AudioError(f"FFmpeg could not {action}: {proc.stderr.strip()[:400]}")
@@ -68,6 +68,40 @@ def normalize_reference(src: Path, dst: Path) -> tuple[float, int]:
     except Exception as exc:  # pragma: no cover - defensive
         raise AudioError(f"Could not read normalized audio: {exc}") from exc
     if info.frames <= 0:
+        raise AudioError("Audio file is empty")
+    return float(info.frames / info.samplerate), int(info.samplerate)
+
+
+def decode_to_wav16k(src: Path, dst: Path) -> tuple[float, int]:
+    """Decode any audio file to mono 16 kHz PCM16 WAV (Whisper's native rate).
+
+    Used for uploads of arbitrary length (transcription), unlike
+    `normalize_reference` which clamps to the 120 s reference limit. The
+    caller enforces the transcription duration cap after probing `dst`.
+    The worker consumes this WAV as a float32 array, so no PyAV decoding is
+    involved on the inference side.
+    """
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    cmd = [
+        "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+        "-i", str(src),
+        "-vn", "-ac", "1", "-ar", "16000",
+        "-c:a", "pcm_s16le", str(dst),
+    ]
+    try:
+        _run_ffmpeg(cmd, "decode the audio for transcription", timeout=600)
+    except AudioError:
+        dst.unlink(missing_ok=True)
+        raise
+    if not dst.exists():
+        raise AudioError("FFmpeg did not produce output audio")
+    try:
+        info = sf.info(str(dst))
+    except Exception as exc:
+        dst.unlink(missing_ok=True)
+        raise AudioError(f"Could not read decoded audio: {exc}") from exc
+    if info.frames <= 0:
+        dst.unlink(missing_ok=True)
         raise AudioError("Audio file is empty")
     return float(info.frames / info.samplerate), int(info.samplerate)
 

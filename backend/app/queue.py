@@ -93,7 +93,17 @@ class Scheduler:
         line_id = gen.get("line_id")
         self.current_generation_id = gen_id
         try:
-            db.update_generation(gen_id, status="generating", stage="starting", progress=0.01, started_at=db.now_iso())
+            # Atomic claim: only proceed if the job is still queued (a queued
+            # job may have been cancelled between selection and processing).
+            with db.connect() as conn:
+                claim = conn.execute(
+                    "UPDATE generations SET status='generating', stage='starting', progress=0.01, "
+                    "started_at=? WHERE id=? AND status='queued'",
+                    (db.now_iso(), gen_id),
+                )
+            if not claim.rowcount:
+                logger.info("Generation %s was cancelled before processing; skipping", gen_id)
+                return
             if line_id:
                 with db.connect() as conn:
                     conn.execute(

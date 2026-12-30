@@ -34,6 +34,60 @@ export interface SpeakerInfo {
   native_language: string;
 }
 
+export interface STTModelInfo {
+  id: string;
+  repo_id: string;
+  size: string;
+  label: string;
+  description: string;
+  default: boolean;
+  approx_download_mb: number;
+  approx_ram_gb: number;
+  path: string;
+  installed: boolean;
+  downloaded_size_mb: number;
+  engine_package_installed: boolean;
+  available: boolean;
+  download_command: string;
+}
+
+export interface STTLanguageInfo {
+  code: string;
+  name: string;
+}
+
+export interface WordTimestamp {
+  word: string;
+  start: number;
+  end: number;
+  probability: number | null;
+}
+
+export interface TranscriptionSegment {
+  start: number;
+  end: number;
+  text: string;
+  words: WordTimestamp[] | null;
+}
+
+export interface Transcription {
+  text: string;
+  alignment_mode: "recognition" | "forced" | null;
+  provided_text: string | null;
+  language: string;
+  language_probability: number | null;
+  duration_sec: number | null;
+  segments: TranscriptionSegment[];
+  words: WordTimestamp[] | null;
+  model_id: string;
+  load_ms: number | null;
+  transcribe_ms: number | null;
+  peak_rss_mb: number | null;
+  source_type: string | null;
+  source_id: string | null;
+  applied_to_reference: boolean | null;
+}
+
 export interface Options {
   emotions: DirectionOption[];
   deliveries: DirectionOption[];
@@ -48,6 +102,9 @@ export interface Options {
   threads: number;
   device: string;
   models_dir: string;
+  stt_models?: STTModelInfo[];
+  default_stt_model?: string;
+  stt_languages?: STTLanguageInfo[];
 }
 
 export interface VoiceReference {

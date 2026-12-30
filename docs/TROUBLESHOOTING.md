@@ -64,14 +64,39 @@ or a recreated `.venv`):
 Then restart the app. Only the core generation dependencies are installed; the package's heavy extras (Gradio,
 ModelScope, datasets, funasr) are deliberately skipped.
 
-### `~/.local/share/qwen3-tts/models/VoxCPM2/config.json` was modified
+### `STT model faster-whisper-... is not installed` (Transcribe page / `/api/transcribe`)
+Speech-to-text models are downloaded separately from the TTS models:
+
+```bash
+env -u HF_HUB_OFFLINE -u TRANSFORMERS_OFFLINE .venv/bin/python scripts/download_models.py --models faster-whisper-small
+```
+
+`--stt` downloads the default model. Larger tiers: `faster-whisper-base` (fast drafts) and
+`faster-whisper-large-v3` (best accuracy, ~3.1 GB). Verify with `scripts/download_models.py --list`
+(the STT section at the bottom) or `GET /api/options` → `stt_models[].installed`.
+
+### `The faster-whisper engine package is not installed`
+The weights are present but the Python packages are missing (for example after
+`./scripts/install.sh --no-stt` or a recreated `.venv`). Re-run the installer without `--no-stt`
+(it installs `faster-whisper==1.2.1`, `ctranslate2==4.9.5`, `av==19.1.0` with `--no-deps`, like the
+VoxCPM2 package), then restart the app.
+
+### Transcription waits / the TTS model unloads during STT
+Expected: STT shares the single inference worker with TTS. A running generation finishes first,
+transcribing unloads the TTS model to free RAM, and the next generation reloads it on demand.
+Watch the queue on the System page or via `GET /api/health`. If recognized text is in the wrong
+language, set the language explicitly (e.g. `Spanish`/`es`) instead of Auto — short clips can be
+misdetected. Forced alignment always uses your supplied words; if the supplied transcript does not
+match the audio, timings interpolate and can look stretched.
+
+`~/.local/share/qwen3-tts/models/VoxCPM2/config.json` was modified
 Expected and intentional. The checkpoint ships as `bfloat16`, which this CPU only emulates; on the first load the
 worker rewrites `dtype` to `float32` (and `device` to `cpu`) so CPU runs are fast and stable. Re-downloading the
 weights resets the file, and the loader will patch it again. On CUDA the loader writes `bfloat16` back.
 
 ### Download interrupted / partial directory
-Re-run `scripts/download_models.py --models <id>`. It checks for `config.json` + `model.safetensors` and
-resumes/re-downloads as needed. If a directory is corrupt, delete
+Re-run `scripts/download_models.py --models <id>`. It checks for `config.json` + `model.safetensors`
+(TTS) or `model.bin` (STT) and resumes/re-downloads as needed. If a directory is corrupt, delete
 `~/.local/share/qwen3-tts/models/<model-id>` and run the download again.
 
 ### `HF_HUB_OFFLINE=1 is set; unset it for the download step`

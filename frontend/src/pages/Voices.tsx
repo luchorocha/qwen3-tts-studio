@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import ReferenceAudio from "../components/ReferenceAudio";
-import { apiDelete, apiGet, apiPatch, apiPostForm, errorMessage } from "../api";
+import { apiDelete, apiGet, apiPatch, apiPost, apiPostForm, errorMessage } from "../api";
 import { AudioPlayer, EmptyState, Notice, Spinner, useConfirm } from "../components/Common";
+import { useStudioState } from "../context/StudioStateContext";
 import type { Options, Voice, VoiceReference } from "../types";
 
 const EMPTY_FORM = {
@@ -29,7 +30,9 @@ export default function Voices() {
   const [expandedAdd, setExpandedAdd] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<any>({});
+  const [transcribingId, setTranscribingId] = useState<string | null>(null);
   const confirm = useConfirm();
+  const { pushToast } = useStudioState();
 
   const refresh = async () => {
     try {
@@ -120,6 +123,36 @@ export default function Voices() {
       await refresh();
     } catch (e) {
       setError(errorMessage(e));
+    }
+  };
+
+  const transcribeRef = async (ref: VoiceReference, alignSaved: boolean) => {
+    if (transcribingId) return;
+    if (!alignSaved && (ref.transcript || "").trim()) {
+      const ok = await confirm({
+        title: "Replace transcript with speech-to-text?",
+        message: "The local STT model will listen to this clip and its recognized text will overwrite the current transcript. You can edit it afterwards.",
+        confirmLabel: "Transcribe & save",
+      });
+      if (!ok) return;
+    }
+    setError("");
+    setTranscribingId(ref.id);
+    try {
+      const qs = alignSaved
+        ? "?align_to_saved_transcript=true&word_timestamps=false"
+        : "?save=true&word_timestamps=false";
+      await apiPost(`/api/references/${ref.id}/transcribe${qs}`);
+      await refresh();
+      pushToast({
+        kind: "success",
+        title: alignSaved ? "Saved transcript aligned" : "Transcript saved from speech-to-text",
+        body: ref.original_filename || undefined,
+      });
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setTranscribingId(null);
     }
   };
 
@@ -300,6 +333,24 @@ export default function Voices() {
                         {ref.x_vector_only && <span className="badge badge-warn">x-vector only</span>}
                       </div>
                       <div className="ref-actions">
+                        <button
+                          className="btn btn-ghost btn-sm"
+                          disabled={transcribingId === ref.id}
+                          title="Listen to this clip with the local STT model and save what you hear as the transcript"
+                          onClick={() => void transcribeRef(ref, false)}
+                        >
+                          {transcribingId === ref.id ? "Listening…" : "Transcribe"}
+                        </button>
+                        {(ref.transcript || "").trim() && (
+                          <button
+                            className="btn btn-ghost btn-sm"
+                            disabled={transcribingId === ref.id}
+                            title="Force-align the saved transcript: timestamp your exact words against this recording"
+                            onClick={() => void transcribeRef(ref, true)}
+                          >
+                            Align transcript
+                          </button>
+                        )}
                         {!ref.is_default && (
                           <button className="btn btn-ghost btn-sm" onClick={() => patchRef(ref, { is_default: true })}>Set default</button>
                         )}

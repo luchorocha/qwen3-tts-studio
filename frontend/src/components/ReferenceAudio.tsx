@@ -5,6 +5,8 @@ type Props = {
   onChange: (file: File | null) => void;
   onActive: (active: boolean) => void;
   disabled: boolean;
+  /** Heading shown above the recorder (defaults to the reference wording). */
+  label?: string;
 };
 
 /** Map a MediaRecorder MIME type to a file extension. */
@@ -18,7 +20,7 @@ function extForMime(type: string): string {
   return "webm";
 }
 
-export default function ReferenceAudio({ file, onChange, onActive, disabled }: Props) {
+export default function ReferenceAudio({ file, onChange, onActive, disabled, label }: Props) {
   const [active, setActive] = useState(false);
   const [seconds, setSeconds] = useState<number | null>(null);
   const [error, setError] = useState("");
@@ -111,7 +113,7 @@ export default function ReferenceAudio({ file, onChange, onActive, disabled }: P
 
   return (
     <div className="field span-2 reference-audio">
-      <span>Reference audio · Speak clearly for 3–15 seconds</span>
+      <span>{label || "Reference audio · Speak clearly for 3–15 seconds"}</span>
 
       {!canRecord && !active && (
         <div className="notice notice-info" role="note">

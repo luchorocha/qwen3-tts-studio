@@ -10,11 +10,16 @@ from .config import (
     MAX_TEXT_CHARS,
     MODEL_REGISTRY,
     PARAM_LIMITS,
+    STT_LANGUAGES,
     SUPPORTED_LANGUAGES,
 )
 
 SPEAKER_IDS = {s["id"] for s in CUSTOM_VOICE_SPEAKERS}
 _LANG_MAP = {lang.lower(): lang for lang in SUPPORTED_LANGUAGES}
+_STT_LANG_MAP = {}
+for _item in STT_LANGUAGES:
+    _STT_LANG_MAP[_item["code"].lower()] = _item["code"]
+    _STT_LANG_MAP[_item["name"].lower()] = _item["code"]
 
 
 class ValidationError(ValueError):
@@ -26,6 +31,21 @@ def canonical_language(language: str | None) -> str:
     if value.lower() in _LANG_MAP:
         return _LANG_MAP[value.lower()]
     raise ValidationError(f"Unsupported language '{language}'. Supported: {', '.join(SUPPORTED_LANGUAGES)}")
+
+
+def canonical_stt_language(language: str | None) -> str | None:
+    """Map an STT language (app name like 'Spanish', Whisper code like 'es',
+    or ''/'auto') to a Whisper language code; None means auto-detect."""
+    value = (language or "").strip()
+    if not value or value.lower() == "auto":
+        return None
+    code = _STT_LANG_MAP.get(value.lower())
+    if code is None:
+        raise ValidationError(
+            f"Unsupported STT language '{language}'. Supported: auto, "
+            + ", ".join(f"{i['name']} ({i['code']})" for i in STT_LANGUAGES)
+        )
+    return code
 
 
 def validate_text(text: str | None, allow_empty: bool = False) -> str:

@@ -810,3 +810,24 @@ input.ap-scrub:disabled { cursor: default; opacity: 0.6; }
   border-top: 1px dashed var(--border); padding-top: 12px;
 }
 
+/* ------------------------------------------------------ transcribe page */
+.stt-audio { width: 100%; margin: 10px 0; }
+.stt-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.stt-words {
+  font-size: 18px; line-height: 1.9; background: var(--surface);
+  border: 1px solid var(--border-soft); border-radius: 10px; padding: 14px 16px;
+  margin: 8px 0 4px; overflow-wrap: anywhere;
+}
+.stt-word { cursor: pointer; border-radius: 5px; padding: 1px 2px; transition: background 0.12s ease; }
+.stt-word:hover { background: var(--panel-2); }
+.stt-word.active { background: linear-gradient(135deg, var(--accent), var(--cyan)); color: #0b1020; font-weight: 600; }
+.stt-plain-text { font-size: 16px; line-height: 1.7; margin: 8px 0 4px; overflow-wrap: anywhere; }
+.stt-segments { display: flex; flex-direction: column; gap: 6px; margin: 12px 0; }
+.stt-segment {
+  display: flex; gap: 12px; align-items: baseline; text-align: left; font: inherit;
+  background: var(--surface); border: 1px solid var(--border-soft); border-radius: 8px;
+  padding: 8px 11px; cursor: pointer; color: var(--text);
+}
+.stt-segment:hover { border-color: var(--accent); }
+.stt-segment .mono { flex: 0 0 auto; }
+

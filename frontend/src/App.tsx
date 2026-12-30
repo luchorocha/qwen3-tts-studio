@@ -6,6 +6,7 @@ import Dialogues from "./pages/Dialogues";
 import DialogueEditor from "./pages/DialogueEditor";
 import History from "./pages/History";
 import System from "./pages/System";
+import Transcribe from "./pages/Transcribe";
 
 export default function App() {
   return (
@@ -17,6 +18,7 @@ export default function App() {
           <Route path="/dialogues" element={<Dialogues />} />
           <Route path="/dialogues/:id" element={<DialogueEditor />} />
           <Route path="/history" element={<History />} />
+          <Route path="/transcribe" element={<Transcribe />} />
           <Route path="/system" element={<System />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>

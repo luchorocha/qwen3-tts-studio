@@ -558,3 +558,159 @@ def test_service_worker_never_intercepts_api_paths():
     for ln in text.splitlines():
         if "/api/" in ln:
             assert "respondWith" not in ln, ln
+
+
+# --------------------------------------------------------------------------- #
+# Flexible-API additions: cancel, filters/search, long-poll wait, params
+# --------------------------------------------------------------------------- #
+
+
+def test_cancel_queued_generation(client, monkeypatch):
+    from app import db as app_db
+
+    # Freeze the scheduler's claim step so the job deterministically stays
+    # queued until we cancel it (restored automatically by monkeypatch).
+    monkeypatch.setattr(app_db, "next_queued_generation", lambda prefer_model=None: None)
+    r = client.post("/api/generations", json={"preset_speaker": "Ryan", "text": "Please cancel me."})
+    assert r.status_code == 201, r.text
+    gen = r.json()
+    assert gen["status"] == "queued"
+
+    r = client.post(f"/api/generations/{gen['id']}/cancel")
+    assert r.status_code == 200, r.text
+    cancelled = r.json()
+    assert cancelled["status"] == "error"
+    assert cancelled["stage"] == "cancelled"
+    assert cancelled["error"] == "Cancelled by user"
+    assert cancelled["finished_at"]
+
+    # Second cancel / unknown id -> 409 / 404.
+    assert client.post(f"/api/generations/{gen['id']}/cancel").status_code == 409
+    assert client.post("/api/generations/no-such-id/cancel").status_code == 404
+
+    # A finished job cannot be cancelled either.
+    monkeypatch.undo()
+    finished = wait_generation(client, client.post(
+        "/api/generations", json={"preset_speaker": "Ryan", "text": "Already done."}
+    ).json()["id"])
+    assert finished["status"] == "done"
+    assert client.post(f"/api/generations/{finished['id']}/cancel").status_code == 409
+
+
+def test_typed_params_merge_defaults_and_reject_unknown(client):
+    r = client.post(
+        "/api/generations",
+        json={"preset_speaker": "Ryan", "text": "Params check.", "params": {"temperature": 1.5}},
+    )
+    assert r.status_code == 201, r.text
+    gen = r.json()
+    assert gen["params"]["temperature"] == 1.5
+    # Unset fields are merged from the published defaults at submission.
+    assert gen["params"]["top_k"] == 50
+    assert gen["params"]["do_sample"] is True
+    wait_generation(client, gen["id"])
+
+    r = client.post(
+        "/api/generations",
+        json={"preset_speaker": "Ryan", "text": "Bad param.", "params": {"bogus_param": 1}},
+    )
+    assert r.status_code == 400, r.text
+
+    r = client.post(
+        "/api/generations",
+        json={"preset_speaker": "Ryan", "text": "Out of range.", "params": {"temperature": 99}},
+    )
+    assert r.status_code == 422, r.text
+
+
+def test_wait_seconds_long_poll(client):
+    # POST with a wait budget returns the finished job in one request.
+    r = client.post(
+        "/api/generations?wait_seconds=30",
+        json={"preset_speaker": "Vivian", "text": "Wait for me."},
+    )
+    assert r.status_code == 201, r.text
+    gen = r.json()
+    assert gen["status"] == "done", gen
+    assert gen["audio_url"]
+    # GET with wait on a finished job returns immediately with final state.
+    r = client.get(f"/api/generations/{gen['id']}?wait_seconds=5")
+    assert r.status_code == 200 and r.json()["status"] == "done"
+
+
+def test_generation_and_library_filters(client, sample_audio):
+    marker = "zzfiltermarker"
+    r = client.post(
+        "/api/generations?wait_seconds=30",
+        json={"preset_speaker": "Ryan", "text": f"Unique {marker} line."},
+    )
+    assert r.status_code == 201, r.text
+
+    hist = client.get(f"/api/generations?q={marker}").json()
+    assert hist["total"] >= 1
+    assert all(marker in g["text"] for g in hist["items"])
+
+    hist = client.get("/api/generations?kind=single&model_id=Qwen3-TTS-12Hz-1.7B-CustomVoice&limit=100").json()
+    assert hist["total"] >= 1
+    assert all(g["model_id"] == "Qwen3-TTS-12Hz-1.7B-CustomVoice" for g in hist["items"])
+
+    voice = create_voice(client, sample_audio, name="Zzsearchable")
+    found = client.get("/api/voices?q=zzsearch").json()
+    assert [v["id"] for v in found] == [voice["id"]]
+
+    r = client.post("/api/projects", json={"title": f"Zzproj {marker}"})
+    assert r.status_code == 201
+    found = client.get(f"/api/projects?q={marker}&limit=1").json()
+    assert len(found) == 1 and found[0]["title"] == f"Zzproj {marker}"
+
+
+def test_subresource_gets(client, sample_audio):
+    voice = create_voice(client, sample_audio, name="Subresource Ana")
+    ref_id = voice["references"][0]["id"]
+    project = client.post("/api/projects", json={"title": "Subresources"}).json()
+    pid = project["id"]
+    char = client.post(f"/api/projects/{pid}/characters", json={"name": "Bruno", "preset_speaker": "Ryan"}).json()
+    line = client.post(f"/api/projects/{pid}/lines", json={"character_id": char["id"], "text": "Hola subrecurso."}).json()
+
+    # References: nested list + singleton.
+    refs = client.get(f"/api/voices/{voice['id']}/references")
+    assert refs.status_code == 200 and [r["id"] for r in refs.json()] == [ref_id]
+    ref = client.get(f"/api/references/{ref_id}")
+    assert ref.status_code == 200, ref.text
+    assert ref.json()["voice_id"] == voice["id"] and ref.json()["voice_name"] == "Subresource Ana"
+    assert client.get("/api/references/nope").status_code == 404
+    assert client.get("/api/voices/nope/references").status_code == 404
+
+    # Characters: singleton + sublist.
+    one = client.get(f"/api/characters/{char['id']}")
+    assert one.status_code == 200 and one.json()["preset_speaker"] == "Ryan"
+    assert client.get("/api/characters/nope").status_code == 404
+    chars = client.get(f"/api/projects/{pid}/characters")
+    assert chars.status_code == 200 and [c["id"] for c in chars.json()] == [char["id"]]
+
+    # Lines: singleton + sublist.
+    gen = client.post(f"/api/lines/{line['id']}/generate")
+    assert gen.status_code == 201, gen.text
+    wait_generation(client, gen.json()["id"])
+    one_line = client.get(f"/api/lines/{line['id']}")
+    assert one_line.status_code == 200, one_line.text
+    assert one_line.json()["current_generation_id"] == gen.json()["id"]
+    assert one_line.json()["current_generation"]["status"] == "done"
+    assert client.get("/api/lines/nope").status_code == 404
+    lines = client.get(f"/api/projects/{pid}/lines")
+    assert lines.status_code == 200 and [l["id"] for l in lines.json()] == [line["id"]]
+
+    # Exports: singleton + sublist.
+    exp = client.post(f"/api/projects/{pid}/combine", json={})
+    assert exp.status_code == 201, exp.text
+    export_id = exp.json()["id"]
+    one_exp = client.get(f"/api/exports/{export_id}")
+    assert one_exp.status_code == 200, one_exp.text
+    assert one_exp.json()["manifest"]["line_count"] == 1
+    assert client.get("/api/exports/nope").status_code == 404
+    exports = client.get(f"/api/projects/{pid}/exports")
+    assert exports.status_code == 200 and [e["id"] for e in exports.json()] == [export_id]
+
+    # Generations filtered by line_id (full take history for the line).
+    hist = client.get(f"/api/generations?line_id={line['id']}").json()
+    assert hist["total"] >= 1 and all(g["line_id"] == line["id"] for g in hist["items"])

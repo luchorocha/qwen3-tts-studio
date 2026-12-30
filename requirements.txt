@@ -6,6 +6,11 @@
 # qwen-tts==0.1.1 declares gradio as a dependency, but the inference API used by
 # this app does not import gradio. scripts/install.sh installs the locked set
 # with --no-deps so gradio is not pulled in.
+#
+# Optional engines are installed separately by scripts/install.sh (not in
+# requirements.lock.txt), mirroring each other:
+#   voxcpm==2.0.3                                   (skip with --no-voxcpm)
+#   faster-whisper==1.2.1 ctranslate2==4.9.5 av==19.1.0  (skip with --no-stt)
 
 --extra-index-url https://download.pytorch.org/whl/cpu
 

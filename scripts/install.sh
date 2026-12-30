@@ -14,16 +14,21 @@ cd "$ROOT"
 SKIP_MODELS=0
 ALL_MODELS=0
 NO_VOXCPM=0
+NO_STT=0
 for arg in "$@"; do
   case "$arg" in
     --skip-models) SKIP_MODELS=1 ;;
     --all-models) ALL_MODELS=1 ;;
     --voxcpm) NO_VOXCPM=0 ;;
     --no-voxcpm) NO_VOXCPM=1 ;;
+    --stt) NO_STT=0 ;;
+    --no-stt) NO_STT=1 ;;
     -h|--help)
-      echo "Usage: scripts/install.sh [--skip-models] [--all-models] [--no-voxcpm]"
+      echo "Usage: scripts/install.sh [--skip-models] [--all-models] [--no-voxcpm] [--no-stt]"
       echo "  --voxcpm      Install the optional VoxCPM2 engine package (default)"
       echo "  --no-voxcpm   Skip the optional VoxCPM2 engine package"
+      echo "  --stt         Install the optional faster-whisper STT engine + default model (default)"
+      echo "  --no-stt      Skip the STT engine package and model"
       exit 0
       ;;
     *) echo "Unknown argument: $arg" >&2; exit 2 ;;
@@ -95,6 +100,19 @@ else
   "$PY" -c "from voxcpm import VoxCPM; print('    voxcpm engine importable:', VoxCPM.__name__)"
 fi
 
+# ------------------------------------------------- optional STT engine
+if [ "$NO_STT" -eq 1 ]; then
+  echo "==> Skipping optional speech-to-text engine (--no-stt)"
+else
+  echo "==> Installing optional STT engine (faster-whisper 1.2.1 + ctranslate2 4.9.5 + av 19.1.0, --no-deps)"
+  if command -v uv >/dev/null 2>&1; then
+    uv pip install --python "$PY" --no-deps faster-whisper==1.2.1 ctranslate2==4.9.5 av==19.1.0
+  else
+    "$PY" -m pip install --no-deps faster-whisper==1.2.1 ctranslate2==4.9.5 av==19.1.0
+  fi
+  "$PY" -c "from faster_whisper import WhisperModel; print('    faster-whisper engine importable:', WhisperModel.__name__)"
+fi
+
 # --------------------------------------------------------------------- frontend
 echo "==> Installing frontend dependencies and building UI"
 cd "$ROOT/frontend"
@@ -115,6 +133,9 @@ else
     "$PY" scripts/download_models.py --all-models
   else
     "$PY" scripts/download_models.py
+  fi
+  if [ "$NO_STT" -ne 1 ]; then
+    "$PY" scripts/download_models.py --stt
   fi
 fi
 

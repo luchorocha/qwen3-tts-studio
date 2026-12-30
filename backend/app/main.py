@@ -13,7 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from . import api_docs, db, runtime
 from .config import DATA_DIR, FRONTEND_DIST, ensure_dirs
 from .queue import Scheduler
-from .routes import generations, projects, system, voices
+from .routes import generations, projects, system, transcription, voices
 from .worker_client import WorkerClient
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -46,8 +46,9 @@ async def lifespan(app: FastAPI):
 
 def create_app() -> FastAPI:
     app = FastAPI(
-        title="Qwen3-TTS Studio", version="1.0.0", lifespan=lifespan,
+        title="Qwen3-TTS Studio", version="1.1.0", lifespan=lifespan,
         description=api_docs.DESCRIPTION, openapi_tags=api_docs.TAGS,
+        servers=[{"url": "http://127.0.0.1:8000", "description": "Default local origin (use your own host/port when bound elsewhere)"}],
         swagger_ui_parameters={"validatorUrl": None},
     )
     app.add_middleware(
@@ -64,6 +65,7 @@ def create_app() -> FastAPI:
     app.include_router(voices.router)
     app.include_router(generations.router)
     app.include_router(projects.router)
+    app.include_router(transcription.router)
 
     assets_dir = FRONTEND_DIST / "assets"
     if assets_dir.is_dir():

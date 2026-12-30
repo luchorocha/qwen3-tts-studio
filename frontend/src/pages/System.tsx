@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { apiGet, apiPost, errorMessage } from "../api";
 import { formatMs, Notice, Spinner } from "../components/Common";
 import { useStudioState } from "../context/StudioStateContext";
@@ -251,6 +252,26 @@ export default function System() {
       {worker.warning && <Notice kind="warn" title="Worker note:">{worker.warning}</Notice>}
 
       <MobileAppCard />
+
+      <section className="card">
+        <h2>Tools</h2>
+        <div className="kv-list">
+          <div>
+            <span>Transcribe (speech-to-text)</span>
+            <strong>
+              <Link to="/transcribe">Open the Transcribe tool</Link>
+              <span className="dim small"> · local faster-whisper, per-word timestamps & forced alignment</span>
+            </strong>
+          </div>
+          <div>
+            <span>Developer API</span>
+            <strong>
+              <a href="/docs" target="_blank" rel="noopener noreferrer">Open API docs (Swagger)</a>
+              <span className="dim small"> · schema at /openapi.json</span>
+            </strong>
+          </div>
+        </div>
+      </section>
 
       <div className="sys-grid">
         <section className="card">

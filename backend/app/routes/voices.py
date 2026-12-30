@@ -5,11 +5,11 @@ import asyncio
 import shutil
 from pathlib import Path
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-from ..api_docs import binary_responses
+from ..api_docs import binary_responses, error_responses
 from .. import db
 from ..audio import AudioError, normalize_reference, safe_filename
 from ..config import (
@@ -20,10 +20,28 @@ from ..config import (
     MIN_REFERENCE_SECONDS,
     SUPPORTED_LANGUAGES,
 )
+from ..schemas import (
+    LANGUAGE_DESC,
+    LANGUAGE_ENUM,
+    DeleteResult,
+    ReferenceId,
+    VoiceId,
+    VoiceReferenceResponse,
+    VoiceResponse,
+)
 from ..serializers import serialize_reference, serialize_voice
-from ..validation import ValidationError, parse_bool
+from ..validation import parse_bool
 
 router = APIRouter(prefix="/api", tags=["voices"])
+
+_AUDIO_FORMATS_DESC = (
+    "Audio file to normalise (extensions: "
+    + ", ".join(sorted(ALLOWED_AUDIO_EXTENSIONS))
+    + f"; max {MAX_UPLOAD_BYTES // (1024 * 1024)} MB). Decoded audio must be "
+    f"{MIN_REFERENCE_SECONDS:g}–{MAX_REFERENCE_SECONDS:g} s (3–15 s of clean speech recommended) "
+    "and is stored as mono 24 kHz PCM16 WAV."
+)
+_BOOL_FORM_DESC = "Boolean as text: `true`/`false` (also accepts `1`/`yes`/`on`)."
 
 
 async def _save_upload(upload: UploadFile, dst: Path) -> int:
@@ -115,31 +133,61 @@ async def process_reference(
     return ref
 
 
-@router.get("/voices")
-def list_voices() -> list[dict]:
-    return [serialize_voice(v) for v in db.list_voices()]
+@router.get(
+    "/voices", response_model=list[VoiceResponse],
+    summary="List voice profiles (with their references)",
+)
+def list_voices(
+    q: str | None = Query(None, description="Case-insensitive substring search over `name`, `speaker_name` and `description`."),
+) -> list[dict]:
+    """All voice profiles, newest first, each with its reference recordings
+    (default first) and `reference_count`."""
+    voices = db.list_voices()
+    if q:
+        needle = q.lower()
+        voices = [
+            v for v in voices
+            if needle in (v.get("name") or "").lower()
+            or needle in (v.get("speaker_name") or "").lower()
+            or needle in (v.get("description") or "").lower()
+        ]
+    return [serialize_voice(v) for v in voices]
 
 
-@router.post("/voices", status_code=201)
+@router.post(
+    "/voices", status_code=201, response_model=VoiceResponse,
+    responses=error_responses(400, 413),
+    summary="Create a voice profile, optionally with a first reference",
+)
 async def create_voice(
-    name: str = Form(...),
-    description: str = Form(""),
-    speaker_name: str = Form(""),
-    language: str = Form("Spanish"),
-    transcript: str = Form(""),
-    emotion_tag: str = Form(""),
-    delivery_tag: str = Form(""),
-    is_default: str = Form("true"),
-    x_vector_only: str = Form("false"),
-    file: UploadFile | None = File(None),
+    name: str = Form(..., description="Voice display name (required, non-empty, max 80 chars).", examples=["Ana"]),
+    description: str = Form("", description="Free-form notes about the voice."),
+    speaker_name: str = Form("", description="Speaker name used in prompts/exports; defaults to `name`."),
+    language: str = Form("Spanish", description=LANGUAGE_DESC, json_schema_extra=LANGUAGE_ENUM),
+    transcript: str = Form("", description="Exact spoken words in the uploaded `file`; improves cloning fidelity (ignored when `x_vector_only`)."),
+    emotion_tag: str = Form("", description="Emotion preset/tag this recording was performed in (e.g. `fear`); used for Qwen Base variant selection."),
+    delivery_tag: str = Form("", description="Delivery preset/tag this recording was performed in (e.g. `whisper`); used for Qwen Base variant selection."),
+    is_default: str = Form("true", description=f"Mark the uploaded reference as the voice's default. {_BOOL_FORM_DESC}"),
+    x_vector_only: str = Form("false", description=f"Speaker-embedding-only cloning (ignores transcript; lower fidelity). {_BOOL_FORM_DESC}"),
+    file: UploadFile | None = File(None, description=_AUDIO_FORMATS_DESC + " Omit to create the profile first and add references later."),
 ):
+    """Create a voice profile from multipart form data. When `file` is sent
+    it becomes a reference recording in the same call (and the default one
+    when `is_default` is true, which is the form default); if the audio fails
+    validation the whole creation is rolled back. Recording extra takes with
+    different `emotion_tag`/`delivery_tag` values is what lets Qwen Base
+    cloning honour emotion/delivery requests."""
     name = name.strip()
     if not name:
         raise HTTPException(400, "Voice name is required")
     if len(name) > 80:
         raise HTTPException(400, "Voice name is too long (max 80 chars)")
     if language not in SUPPORTED_LANGUAGES:
-        raise HTTPException(400, f"Unsupported language. Supported: {', '.join(SUPPORTED_LANGUAGES)}")
+        # Case-insensitive canonicalisation, mirroring JSON endpoints.
+        canonical = next((l for l in SUPPORTED_LANGUAGES if l.lower() == language.strip().lower()), None)
+        if canonical is None:
+            raise HTTPException(400, f"Unsupported language. Supported: {', '.join(SUPPORTED_LANGUAGES)}")
+        language = canonical
     voice = db.create_voice(name, description.strip(), speaker_name.strip() or name, language)
     try:
         if file is not None and (file.filename or ""):
@@ -154,8 +202,13 @@ async def create_voice(
     return serialize_voice(db.get_voice(voice["id"]))
 
 
-@router.get("/voices/{voice_id}")
-def get_voice(voice_id: str) -> dict:
+@router.get(
+    "/voices/{voice_id}", response_model=VoiceResponse,
+    responses=error_responses(404),
+    summary="Get one voice profile",
+)
+def get_voice(voice_id: VoiceId) -> dict:
+    """One voice with all its reference recordings (default first)."""
     voice = db.get_voice(voice_id)
     if not voice:
         raise HTTPException(404, "Voice not found")
@@ -163,21 +216,32 @@ def get_voice(voice_id: str) -> dict:
 
 
 class VoiceUpdate(BaseModel):
-    name: str | None = None
-    description: str | None = None
-    speaker_name: str | None = None
-    language: str | None = None
+    name: str | None = Field(None, description="New display name (non-empty, max 80 chars when set).")
+    description: str | None = Field(None, description="New free-form notes.")
+    speaker_name: str | None = Field(None, description="New speaker name used in prompts/exports.")
+    language: str | None = Field(None, description=LANGUAGE_DESC + " Case-insensitive; unknown values are rejected with 400.", json_schema_extra=LANGUAGE_ENUM)
 
 
-@router.patch("/voices/{voice_id}")
-def update_voice(voice_id: str, body: VoiceUpdate) -> dict:
-    if not db.get_voice(voice_id):
+@router.patch(
+    "/voices/{voice_id}", response_model=VoiceResponse,
+    responses=error_responses(400, 404),
+    summary="Update voice profile fields",
+)
+def update_voice(voice_id: VoiceId, body: VoiceUpdate) -> dict:
+    """Partial update: only fields present in the body are changed."""
+    voice = db.get_voice(voice_id)
+    if not voice:
         raise HTTPException(404, "Voice not found")
     fields = body.model_dump(exclude_unset=True)
     if "name" in fields and not (fields["name"] or "").strip():
         raise HTTPException(400, "Voice name cannot be empty")
     if "language" in fields and fields["language"] not in SUPPORTED_LANGUAGES:
-        raise HTTPException(400, "Unsupported language")
+        canonical = next(
+            (l for l in SUPPORTED_LANGUAGES if l.lower() == (fields["language"] or "").strip().lower()), None,
+        )
+        if canonical is None:
+            raise HTTPException(400, "Unsupported language")
+        fields["language"] = canonical
     for key in ("name", "description", "speaker_name"):
         if key in fields and fields[key] is not None:
             fields[key] = fields[key].strip()
@@ -185,8 +249,15 @@ def update_voice(voice_id: str, body: VoiceUpdate) -> dict:
     return serialize_voice(voice)
 
 
-@router.delete("/voices/{voice_id}")
-def delete_voice(voice_id: str) -> dict:
+@router.delete(
+    "/voices/{voice_id}", response_model=DeleteResult,
+    responses=error_responses(404),
+    summary="Delete a voice and all its recordings",
+)
+def delete_voice(voice_id: VoiceId) -> dict:
+    """Delete the profile and its whole on-disk voice directory (originals +
+    normalised references). Dialogue characters that referenced this voice
+    keep their slot but lose the voice binding."""
     voice = db.get_voice(voice_id)
     if not voice:
         raise HTTPException(404, "Voice not found")
@@ -195,16 +266,37 @@ def delete_voice(voice_id: str) -> dict:
     return {"deleted": True, "id": voice_id}
 
 
-@router.post("/voices/{voice_id}/references", status_code=201)
+@router.get(
+    "/voices/{voice_id}/references", response_model=list[VoiceReferenceResponse],
+    responses=error_responses(404),
+    summary="List a voice's reference recordings",
+)
+def list_references(voice_id: VoiceId) -> list[dict]:
+    """References of one voice, default first — the same objects nested in
+    `GET /api/voices`, without the profile fields."""
+    voice = db.get_voice(voice_id)
+    if not voice:
+        raise HTTPException(404, "Voice not found")
+    return [serialize_reference(r, voice["name"]) for r in voice.get("references") or []]
+
+
+@router.post(
+    "/voices/{voice_id}/references", status_code=201, response_model=VoiceReferenceResponse,
+    responses=error_responses(400, 404, 413),
+    summary="Add a reference recording to a voice",
+)
 async def add_reference(
-    voice_id: str,
-    file: UploadFile = File(...),
-    transcript: str = Form(""),
-    emotion_tag: str = Form(""),
-    delivery_tag: str = Form(""),
-    is_default: str = Form("false"),
-    x_vector_only: str = Form("false"),
+    voice_id: VoiceId,
+    file: UploadFile = File(..., description=_AUDIO_FORMATS_DESC),
+    transcript: str = Form("", description="Exact spoken words in `file`; improves cloning fidelity (ignored when `x_vector_only`)."),
+    emotion_tag: str = Form("", description="Emotion preset/tag of this take (e.g. `fear`); Qwen Base selects it when that emotion is requested."),
+    delivery_tag: str = Form("", description="Delivery preset/tag of this take (e.g. `whisper`); Qwen Base selects it when that delivery is requested."),
+    is_default: str = Form("false", description=f"Make this the voice's default reference (clears the previous default). {_BOOL_FORM_DESC}"),
+    x_vector_only: str = Form("false", description=f"Speaker-embedding-only cloning for this reference (ignores transcript). {_BOOL_FORM_DESC}"),
 ):
+    """Upload an additional take for an existing voice (multipart). Tag
+    takes with the emotion/delivery they were performed in to build the
+    variant library Qwen Base clones select from."""
     voice = db.get_voice(voice_id)
     if not voice:
         raise HTTPException(404, "Voice not found")
@@ -216,15 +308,36 @@ async def add_reference(
 
 
 class ReferenceUpdate(BaseModel):
-    transcript: str | None = None
-    emotion_tag: str | None = None
-    delivery_tag: str | None = None
-    is_default: bool | None = None
-    x_vector_only: bool | None = None
+    transcript: str | None = Field(None, description="Exact spoken words of the recording.")
+    emotion_tag: str | None = Field(None, description="Emotion preset/tag of this take (e.g. `fear`); '' clears the tag.")
+    delivery_tag: str | None = Field(None, description="Delivery preset/tag of this take (e.g. `whisper`); '' clears the tag.")
+    is_default: bool | None = Field(None, description="Make this the voice's default reference. Setting false is a no-op when it is the only default.")
+    x_vector_only: bool | None = Field(None, description="Speaker-embedding-only mode for this reference (ignores transcript).")
 
 
-@router.patch("/references/{ref_id}")
-def update_reference(ref_id: str, body: ReferenceUpdate) -> dict:
+@router.get(
+    "/references/{ref_id}", response_model=VoiceReferenceResponse,
+    responses=error_responses(404),
+    summary="Get one reference recording",
+)
+def get_reference(ref_id: ReferenceId) -> dict:
+    """Metadata for a single reference (including its owning `voice_name`),
+    without fetching the whole voice."""
+    ref = db.get_reference(ref_id)
+    if not ref:
+        raise HTTPException(404, "Reference not found")
+    voice = db.get_voice(ref["voice_id"])
+    return serialize_reference(ref, voice["name"] if voice else "")
+
+
+@router.patch(
+    "/references/{ref_id}", response_model=VoiceReferenceResponse,
+    responses=error_responses(404),
+    summary="Update a reference recording",
+)
+def update_reference(ref_id: ReferenceId, body: ReferenceUpdate) -> dict:
+    """Partial update of transcript/tags/default flag. Retagging a take
+    changes which cloned generations auto-select it (Qwen Base)."""
     fields = body.model_dump(exclude_unset=True)
     for key in ("transcript", "emotion_tag", "delivery_tag"):
         if key in fields and fields[key] is not None:
@@ -235,8 +348,14 @@ def update_reference(ref_id: str, body: ReferenceUpdate) -> dict:
     return serialize_reference(ref)
 
 
-@router.delete("/references/{ref_id}")
-def delete_reference(ref_id: str) -> dict:
+@router.delete(
+    "/references/{ref_id}", response_model=DeleteResult,
+    responses=error_responses(404),
+    summary="Delete a reference recording",
+)
+def delete_reference(ref_id: ReferenceId) -> dict:
+    """Remove the recording and its files. If it was the default, the oldest
+    remaining reference becomes the new default."""
     ref = db.delete_reference(ref_id)
     if not ref:
         raise HTTPException(404, "Reference not found")
@@ -250,8 +369,16 @@ def delete_reference(ref_id: str) -> dict:
     return {"deleted": True, "id": ref_id}
 
 
-@router.get("/references/{ref_id}/audio", response_class=FileResponse, responses=binary_responses("audio/wav"))
-def reference_audio(ref_id: str, download: int = 0):
+@router.get(
+    "/references/{ref_id}/audio", response_class=FileResponse,
+    responses=binary_responses("audio/wav"),
+    summary="Stream a reference recording (normalised WAV)",
+)
+def reference_audio(
+    ref_id: ReferenceId,
+    download: bool = Query(False, description="true (or 1): send as a WAV attachment download; false: inline stream for playback."),
+):
+    """The normalised mono 24 kHz WAV used for cloning. Supports Range."""
     ref = db.get_reference(ref_id)
     if not ref:
         raise HTTPException(404, "Reference not found")
